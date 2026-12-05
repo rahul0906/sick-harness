@@ -9,6 +9,7 @@ import { SubagentCard, type SubagentCardProps } from '../src/client/SubagentCard
 import type { SubagentLimitsCardState } from '../src/client/subagent-limits-card-controller.ts'
 import type { SettingsFieldState, SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SubagentModelSelectionCardState } from '../src/client/subagent-model-selection-card-controller.ts'
+import type { SubagentRolesCardState } from '../src/client/subagent-roles-card-controller.ts'
 import { en } from '../src/client/locales.ts'
 
 afterEach(cleanup)
@@ -34,6 +35,7 @@ type ConfigView = 'summary' | 'page'
 function renderSubagent(
   limitState: Partial<SubagentLimitsCardState> = {},
   modelState: Partial<SubagentModelSelectionCardState> = {},
+  roleState: Partial<SubagentRolesCardState> = {},
   view: ConfigView = 'page',
 ) {
   const limits = createSnapshotStore<SubagentLimitsCardState>({
@@ -46,12 +48,21 @@ function renderSubagent(
     ...settled,
     enabled: false,
     candidates: [],
+    catalogGroups: [],
     defaultCandidates: [],
     defaultKey: undefined,
     catalogStatus: 'idle',
     catalogPartial: false,
     conflicted: false,
     ...modelState,
+  })
+  const roles = createSnapshotStore<SubagentRolesCardState>({
+    ...settled,
+    roles: [],
+    presets: [],
+    invalid: false,
+    conflicted: false,
+    ...roleState,
   })
   const actions = {
     editLimit: vi.fn(),
@@ -60,6 +71,9 @@ function renderSubagent(
     toggleModel: vi.fn(),
     retryCatalog: vi.fn(),
     selectDefault: vi.fn(),
+    addRole: vi.fn(),
+    removeRole: vi.fn(),
+    editRole: vi.fn(),
     save: vi.fn(),
     discard: vi.fn(),
   }
@@ -69,13 +83,18 @@ function renderSubagent(
     t,
     useSubagentLimitsCard: bindSnapshotSelector(limits),
     useSubagentModelSelectionCard: bindSnapshotSelector(models),
+    useSubagentRolesCard: bindSnapshotSelector(roles),
   } as SubagentCardProps
   render(<SubagentCard {...props} />)
-  return { actions, limits, models }
+  return { actions, limits, models, roles }
 }
 
 function renderSubagentModelSelection(state: Partial<SubagentModelSelectionCardState> = {}, view: ConfigView = 'page') {
-  return renderSubagent({ available: false }, state, view).actions
+  return renderSubagent({ available: false }, state, { available: false }, view).actions
+}
+
+function renderSubagentRoles(state: Partial<SubagentRolesCardState> = {}, view: ConfigView = 'page') {
+  return renderSubagent({ available: false }, { available: false }, state, view)
 }
 
 describe('Subagent model selection fields', () => {
@@ -342,5 +361,61 @@ describe('SubagentCard', () => {
     renderSubagent({ available: false })
     expect(screen.getByRole('switch')).toBeTruthy()
     expect(screen.queryByLabelText(en.subagentMaxDepth)).toBeNull()
+  })
+})
+
+describe('Subagent delegation roles', () => {
+  const savedRole = {
+    id: 'review',
+    provider: 'openai',
+    model: 'gpt-6.1-sol',
+    reasoningEffort: 'high',
+    agentPreset: 'reviewer',
+    description: 'audits a change',
+  }
+
+  it('renders one editable row per saved role and edits it in place', () => {
+    const { actions } = renderSubagent({ available: false }, {
+      available: true,
+      catalogGroups: [{ id: 'openai', name: 'OpenAI', models: [{ id: 'gpt-6.2-sol', name: 'GPT 6.2 Sol' }] }],
+    }, { roles: [savedRole] })
+
+    const row = screen.getByRole('group', { name: en.subagentRolesRow.replace('{index}', '1') })
+    expect(within(row).getByLabelText(en.subagentRolesId)).toHaveProperty('value', 'review')
+    fireEvent.change(within(row).getByLabelText(en.subagentRolesModel), { target: { value: 'gpt-6.2-sol' } })
+
+    expect(actions.editRole).toHaveBeenCalledWith(0, { model: 'gpt-6.2-sol', reasoningEffort: '' })
+    expect(within(row).getByRole('button', { name: en.subagentRolesPresetHelp })).toBeTruthy()
+  })
+
+  it('adds a row and removes the one the button names', () => {
+    const { actions } = renderSubagentRoles({ roles: [savedRole] })
+
+    fireEvent.click(screen.getByRole('button', { name: en.subagentRolesAdd }))
+    expect(actions.addRole).toHaveBeenCalledOnce()
+
+    fireEvent.click(screen.getByRole('button', { name: en.subagentRolesRemove.replace('{index}', '1') }))
+    expect(actions.removeRole).toHaveBeenCalledWith(0)
+  })
+
+  it('explains an empty list and the shape every role needs', () => {
+    renderSubagentRoles({ roles: [] })
+    expect(screen.getByText(en.subagentRolesEmpty)).toBeTruthy()
+
+    cleanup()
+    renderSubagentRoles({ roles: [{ ...savedRole, id: '' }], invalid: true })
+    expect(screen.getByRole('alert').textContent).toBe(en.subagentRolesInvalid)
+  })
+
+  it('reports a draft another client superseded', () => {
+    renderSubagentRoles({ roles: [savedRole], conflicted: true })
+    expect(screen.getByRole('alert').textContent).toBe(en.subagentRolesConflict)
+  })
+
+  it('locks every row when the deployment stores settings read-only', () => {
+    renderSubagentRoles({ roles: [savedRole], writable: false })
+    const row = screen.getByRole('group', { name: en.subagentRolesRow.replace('{index}', '1') })
+    expect(within(row).getByLabelText(en.subagentRolesId)).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: en.subagentRolesAdd })).toHaveProperty('disabled', true)
   })
 })

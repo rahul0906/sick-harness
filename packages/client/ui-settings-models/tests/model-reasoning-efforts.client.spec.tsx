@@ -285,6 +285,8 @@ describe('reasoning levels in the model list', () => {
     storeCredential: vi.fn(),
     removeCredential: vi.fn(),
     writeSettings: vi.fn(),
+    authorizationFlows: vi.fn(async () => []),
+    authorize: vi.fn(() => { throw new Error('Authorization is not used by this test') }),
   }
 
   /** Render the list over local state, reporting every write. */

@@ -5765,8 +5765,8 @@ export interface Config {
 ## `@deepseek-ai/dsh-tool-subagent`
 
 - `inject`: `tools` · `subagents` · `systemPrompt`
-- `refs`: [`AgentOptions`](subsystems/core.zh.md)
-- `source`: [`packages/subagent/tool-subagent/src/index.ts:49`](../packages/subagent/tool-subagent/src/index.ts)
+- `refs`: [`AgentOptions`](subsystems/core.zh.md) · `ReasoningEffortId` (`@deepseek-ai/dsh-llm/types`)
+- `source`: [`packages/subagent/tool-subagent/src/index.ts:59`](../packages/subagent/tool-subagent/src/index.ts)
 
 ```ts config-catalog
 /** Config: which registered provider this tool delegates to, plus child defaults. */
@@ -5795,6 +5795,23 @@ export interface Config extends PresetSelectionConfig {
    */
   agentOptions?: AgentOptions
   /**
+   * Delegation roles the model may request, keyed by role id.
+   *
+   * A role is one deployment-chosen child route (`provider`, `model`, optional
+   * `reasoningEffort`) and, when declared, the agent preset the child runs
+   * under. The model selects a role through the optional `role` argument, so a
+   * costly planning or review model and a cheaper implementation model coexist
+   * on one tool. A role route is deployment configuration, so it needs no Host
+   * model-selection authorization: naming the role is what selects the model.
+   * It overlays `agentOptions` and any provider-owned route defaults while route
+   * fields named in the call still win. A role's `agentPreset` supplies the
+   * composition only when the call omits `agent_preset`, and it must be one of
+   * this instance's preset choices; otherwise the mount fails. Roles require a
+   * provider with `agentOptions` support, and a role preset additionally requires
+   * `agentPreset` support.
+   */
+  roles?: Record<string, DelegationRole> | undefined
+  /**
    * Maximum child depth: a non-negative safe integer (`0` forbids delegation),
    * or `'provider-managed'` to send no cap. A numeric cap
    * requires the provider's `depthLimit` capability (mount fails loud
@@ -5813,6 +5830,20 @@ export interface PresetSelectionConfig {
   agentPreset?: string
   /** Non-empty allowlist exposing agent_preset to the model; omission disables model selection. */
   allowedAgentPresets?: string[] | undefined
+}
+
+/** What one delegation role adds to a child: its model route and, when declared, its composition. */
+export interface DelegationRole {
+  /** Registered LLM provider id the child requests. */
+  readonly provider: string
+  /** Provider-owned exact model id the child requests. */
+  readonly model: string
+  /** Explicit reasoning effort; omission uses the selected model's default. */
+  readonly reasoningEffort?: ReasoningEffortId | undefined
+  /** Agent preset the child runs under when the call names none. */
+  readonly agentPreset?: string | undefined
+  /** One sentence telling the model when this role fits; shown with the role value. */
+  readonly description?: string | undefined
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-subagent -->

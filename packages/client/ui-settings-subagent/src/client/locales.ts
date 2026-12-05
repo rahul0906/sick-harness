@@ -21,6 +21,11 @@ export type SubagentSettingsLocaleKey =
   | 'subagentModelSelectionPartial' | 'subagentModelSelectionUnavailable'
   | 'subagentModelSelectionUnavailableGroup' | 'subagentModelSelectionEmpty'
   | 'subagentModelSelectionRequired' | 'subagentModelSelectionConflict' | 'subagentModelSelectionOff'
+  | 'subagentRolesTitle' | 'subagentRolesHint' | 'subagentRolesEmpty'
+  | 'subagentRolesRow' | 'subagentRolesId' | 'subagentRolesProvider' | 'subagentRolesModel'
+  | 'subagentRolesEffort' | 'subagentRolesPreset' | 'subagentRolesDescription'
+  | 'subagentRolesAdd' | 'subagentRolesRemove' | 'subagentRolesInvalid' | 'subagentRolesConflict'
+  | 'subagentRolesUnset' | 'subagentRolesPresetHelp'
 
 /** English copy. */
 export const en: Record<SubagentSettingsLocaleKey, string> = {
@@ -62,6 +67,22 @@ export const en: Record<SubagentSettingsLocaleKey, string> = {
   subagentModelSelectionRequired: 'Select at least one model before saving.',
   subagentModelSelectionConflict: 'Settings changed elsewhere. Discard your draft and try again.',
   subagentModelSelectionOff: 'Subagents use configured defaults or inherit the parent agent\'s model. Saved model choices are retained.',
+  subagentRolesTitle: 'Delegation roles',
+  subagentRolesHint: 'Each role runs on its own model. Agents choose a role when they delegate.',
+  subagentRolesEmpty: "No roles yet. Delegations use each tool's configured model.",
+  subagentRolesRow: 'Role {index}',
+  subagentRolesId: 'Role id',
+  subagentRolesProvider: 'Provider',
+  subagentRolesModel: 'Model',
+  subagentRolesEffort: 'Reasoning effort',
+  subagentRolesPreset: 'Agent preset',
+  subagentRolesDescription: 'Description',
+  subagentRolesAdd: 'Add role',
+  subagentRolesRemove: 'Remove role {index}',
+  subagentRolesInvalid: 'Every role needs a unique id, a provider, and a model.',
+  subagentRolesConflict: 'Another client changed these roles. Discard your draft to load the newer values.',
+  subagentRolesUnset: 'Not set',
+  subagentRolesPresetHelp: 'Select the Agent preset that composes this child Agent. Leave unset to use the deployment default.',
 }
 
 /** Simplified Chinese copy. */
@@ -104,6 +125,22 @@ export const zh: Record<SubagentSettingsLocaleKey, string> = {
   subagentModelSelectionRequired: '保存前请至少选择一个模型。',
   subagentModelSelectionConflict: '设置已在其他位置更新。请放弃修改后重试。',
   subagentModelSelectionOff: '关闭后，子智能体使用配置的默认模型或继承父 Agent 的模型。',
+  subagentRolesTitle: '委派角色',
+  subagentRolesHint: '每个角色使用各自的模型。智能体在委派时选择角色。',
+  subagentRolesEmpty: '尚未配置角色。委派将使用各工具已配置的模型。',
+  subagentRolesRow: '角色 {index}',
+  subagentRolesId: '角色 ID',
+  subagentRolesProvider: '提供方',
+  subagentRolesModel: '模型',
+  subagentRolesEffort: '推理强度',
+  subagentRolesPreset: '智能体预设',
+  subagentRolesDescription: '描述',
+  subagentRolesAdd: '添加角色',
+  subagentRolesRemove: '移除角色 {index}',
+  subagentRolesInvalid: '每个角色都需要唯一的 ID、提供方和模型。',
+  subagentRolesConflict: '另一个客户端修改了这些角色。请放弃草稿以加载较新的值。',
+  subagentRolesUnset: '未设置',
+  subagentRolesPresetHelp: '选择用于组装该子智能体的 Agent 预设。留空则使用部署默认值。',
 }
 
 /**
@@ -155,6 +192,22 @@ export const ja = {
   'subagentModelSelectionRequired': '保存する前に少なくとも1つのモデルを選択してください。',
   'subagentModelSelectionConflict': '設定が別の場所で変更されました。下書きを破棄して再試行してください。',
   'subagentModelSelectionOff': 'サブエージェントは設定済みのデフォルトを使用するか、親エージェントのモデルを継承します。保存済みのモデル選択は保持されます。',
+  'subagentRolesTitle': '委派ロール',
+  'subagentRolesHint': '各ロールはそれぞれのモデルで実行されます。エージェントは委派時にロールを選択します。',
+  'subagentRolesEmpty': 'ロールはまだありません。委派は各ツールの設定済みモデルを使用します。',
+  'subagentRolesRow': 'ロール {index}',
+  'subagentRolesId': 'ロール ID',
+  'subagentRolesProvider': 'プロバイダー',
+  'subagentRolesModel': 'モデル',
+  'subagentRolesEffort': '推論の強度',
+  'subagentRolesPreset': 'エージェントプリセット',
+  'subagentRolesDescription': '説明',
+  'subagentRolesAdd': 'ロールを追加',
+  'subagentRolesRemove': 'ロール {index} を削除',
+  'subagentRolesInvalid': '各ロールには一意の ID、プロバイダー、モデルが必要です。',
+  'subagentRolesConflict': '別のクライアントがこれらのロールを変更しました。破棄して新しい値を読み込んでください。',
+  'subagentRolesUnset': '未設定',
+  'subagentRolesPresetHelp': 'この子エージェントを構成する Agent プリセットを選択します。未設定の場合はデプロイメントのデフォルトを使用します。',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -197,6 +250,22 @@ export const es = {
   subagentModelSelectionRequired: 'Seleccione al menos un modelo antes de guardar.',
   subagentModelSelectionConflict: 'La configuración cambió en otros lugares. Descarta tu borrador y vuelve a intentarlo.',
   subagentModelSelectionOff: 'Los subagentes utilizan valores predeterminados configurados o heredan el modelo del agente principal. Las opciones de modelo guardadas se conservan.',
+  subagentRolesTitle: 'Roles de delegación',
+  subagentRolesHint: 'Cada rol usa su propio modelo. Los agentes eligen un rol al delegar.',
+  subagentRolesEmpty: 'Aún no hay roles. Las delegaciones usan el modelo configurado de cada herramienta.',
+  subagentRolesRow: 'Rol {index}',
+  subagentRolesId: 'Id del rol',
+  subagentRolesProvider: 'Proveedor',
+  subagentRolesModel: 'Modelo',
+  subagentRolesEffort: 'Esfuerzo de razonamiento',
+  subagentRolesPreset: 'Preset del agente',
+  subagentRolesDescription: 'Descripción',
+  subagentRolesAdd: 'Añadir rol',
+  subagentRolesRemove: 'Quitar rol {index}',
+  subagentRolesInvalid: 'Cada rol necesita un id único, un proveedor y un modelo.',
+  subagentRolesConflict: 'Otro cliente cambió estos roles. Descarte el borrador para cargar los valores nuevos.',
+  subagentRolesUnset: 'Sin configurar',
+  subagentRolesPresetHelp: 'Elija el preset de Agent que compone este subagente. Si lo deja vacío, se usa el valor predeterminado del despliegue.',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -239,6 +308,22 @@ export const fr = {
   subagentModelSelectionRequired: 'Sélectionnez au moins un modèle avant de sauvegarder.',
   subagentModelSelectionConflict: 'Paramètres modifiés ailleurs. Supprimez votre brouillon et réessayez.',
   subagentModelSelectionOff: "Les sous-agents utilisent les valeurs par défaut configurées ou héritent du modèle de l'agent parent. Les choix de modèles enregistrés sont conservés.",
+  subagentRolesTitle: 'Rôles de délégation',
+  subagentRolesHint: 'Chaque rôle utilise son propre modèle. Les agents choisissent un rôle lors de la délégation.',
+  subagentRolesEmpty: "Aucun rôle pour l'instant. Les délégations utilisent le modèle configuré de chaque outil.",
+  subagentRolesRow: 'Rôle {index}',
+  subagentRolesId: 'Id du rôle',
+  subagentRolesProvider: 'Fournisseur',
+  subagentRolesModel: 'Modèle',
+  subagentRolesEffort: 'Effort de raisonnement',
+  subagentRolesPreset: "Preset de l'agent",
+  subagentRolesDescription: 'Description',
+  subagentRolesAdd: 'Ajouter un rôle',
+  subagentRolesRemove: 'Supprimer le rôle {index}',
+  subagentRolesInvalid: 'Chaque rôle exige un id unique, un fournisseur et un modèle.',
+  subagentRolesConflict: 'Un autre client a modifié ces rôles. Abandonnez le brouillon pour charger les valeurs récentes.',
+  subagentRolesUnset: 'Non défini',
+  subagentRolesPresetHelp: "Choisissez le preset d'Agent qui compose ce sous-agent. Laissez vide pour utiliser la valeur par défaut du déploiement.",
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -281,6 +366,22 @@ export const de = {
   subagentModelSelectionRequired: 'Wählen Sie vor dem Speichern mindestens ein Modell aus.',
   subagentModelSelectionConflict: 'Einstellungen wurden an anderer Stelle geändert. Verwerfen Sie Ihren Entwurf und versuchen Sie es erneut.',
   subagentModelSelectionOff: 'Subagenten verwenden konfigurierte Standardwerte oder erben das Modell des übergeordneten Agenten. Gespeicherte Modellauswahlen bleiben erhalten.',
+  subagentRolesTitle: 'Delegationsrollen',
+  subagentRolesHint: 'Jede Rolle verwendet ihr eigenes Modell. Agenten wählen beim Delegieren eine Rolle.',
+  subagentRolesEmpty: 'Noch keine Rollen. Delegationen verwenden das konfigurierte Modell des jeweiligen Tools.',
+  subagentRolesRow: 'Rolle {index}',
+  subagentRolesId: 'Rollen-ID',
+  subagentRolesProvider: 'Anbieter',
+  subagentRolesModel: 'Modell',
+  subagentRolesEffort: 'Denkaufwand',
+  subagentRolesPreset: 'Agent-Preset',
+  subagentRolesDescription: 'Beschreibung',
+  subagentRolesAdd: 'Rolle hinzufügen',
+  subagentRolesRemove: 'Rolle {index} entfernen',
+  subagentRolesInvalid: 'Jede Rolle braucht eine eindeutige ID, einen Anbieter und ein Modell.',
+  subagentRolesConflict: 'Ein anderer Client hat diese Rollen geändert. Verwerfen Sie den Entwurf, um die neueren Werte zu laden.',
+  subagentRolesUnset: 'Nicht festgelegt',
+  subagentRolesPresetHelp: 'Wählen Sie das Agent-Preset für diesen Subagenten. Ohne Auswahl gilt der Bereitstellungsstandard.',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -323,6 +424,22 @@ export const ru = {
   subagentModelSelectionRequired: 'Прежде чем сохранить, выберите хотя бы одну модель.',
   subagentModelSelectionConflict: 'Настройки изменены в другом месте. Отмените черновик и повторите попытку.',
   subagentModelSelectionOff: 'Субагенты используют настроенные значения по умолчанию или наследуют модель родительского агента. Сохраненные варианты моделей сохраняются.',
+  subagentRolesTitle: 'Роли делегирования',
+  subagentRolesHint: 'Каждая роль использует свою модель. Агенты выбирают роль при делегировании.',
+  subagentRolesEmpty: 'Ролей пока нет. Делегирование использует модель, настроенную в инструменте.',
+  subagentRolesRow: 'Роль {index}',
+  subagentRolesId: 'Идентификатор роли',
+  subagentRolesProvider: 'Провайдер',
+  subagentRolesModel: 'Модель',
+  subagentRolesEffort: 'Уровень рассуждений',
+  subagentRolesPreset: 'Пресет агента',
+  subagentRolesDescription: 'Описание',
+  subagentRolesAdd: 'Добавить роль',
+  subagentRolesRemove: 'Удалить роль {index}',
+  subagentRolesInvalid: 'Каждой роли нужны уникальный идентификатор, провайдер и модель.',
+  subagentRolesConflict: 'Другой клиент изменил эти роли. Отмените черновик, чтобы загрузить новые значения.',
+  subagentRolesUnset: 'Не задано',
+  subagentRolesPresetHelp: 'Выберите пресет агента для этого субагента. Если оставить поле пустым, используется значение развертывания по умолчанию.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -365,4 +482,20 @@ export const pt = {
   subagentModelSelectionRequired: 'Selecione pelo menos um modelo antes de salvar.',
   subagentModelSelectionConflict: 'Configurações alteradas em outro lugar. Descarte seu rascunho e tente novamente.',
   subagentModelSelectionOff: 'Os subagentes usam padrões configurados ou herdam o modelo do agente pai. As opções de modelo salvas são mantidas.',
+  subagentRolesTitle: 'Funções de delegação',
+  subagentRolesHint: 'Cada função usa o próprio modelo. Os agentes escolhem uma função ao delegar.',
+  subagentRolesEmpty: 'Ainda não há funções. As delegações usam o modelo configurado de cada ferramenta.',
+  subagentRolesRow: 'Função {index}',
+  subagentRolesId: 'Id da função',
+  subagentRolesProvider: 'Provedor',
+  subagentRolesModel: 'Modelo',
+  subagentRolesEffort: 'Esforço de raciocínio',
+  subagentRolesPreset: 'Preset do agente',
+  subagentRolesDescription: 'Descrição',
+  subagentRolesAdd: 'Adicionar função',
+  subagentRolesRemove: 'Remover função {index}',
+  subagentRolesInvalid: 'Cada função precisa de um id único, um provedor e um modelo.',
+  subagentRolesConflict: 'Outro cliente alterou estas funções. Descarte o rascunho para carregar os valores mais recentes.',
+  subagentRolesUnset: 'Não definido',
+  subagentRolesPresetHelp: 'Escolha o preset de Agent que compõe este subagente. Deixe vazio para usar o padrão da implantação.',
 } satisfies Record<keyof typeof en, string>

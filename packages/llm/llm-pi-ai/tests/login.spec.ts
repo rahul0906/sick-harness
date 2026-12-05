@@ -7,7 +7,7 @@ import AuthorizationService from '@deepseek-ai/dsh-authorization'
 import type { AuthorizationInteraction, AuthorizationNotice, AuthorizationPrompt } from '@deepseek-ai/dsh-authorization'
 import LocalCredentialProvider from '@deepseek-ai/dsh-credentials-local'
 import type { CredentialKey } from '@deepseek-ai/dsh-credentials'
-import type { AuthEvent, AuthInteraction, AuthPrompt, AuthType, Credential } from '@earendil-works/pi-ai'
+import type { AuthEvent, AuthInteraction, AuthPrompt, AuthType, Credential, LoginOptions } from '@earendil-works/pi-ai'
 
 const login = vi.hoisted(() => vi.fn())
 
@@ -26,6 +26,9 @@ const { registerPiAiFlows } = await import('../src/login.ts')
 const CODEX = recordKeyFor('openai-codex')
 const dirs: string[] = []
 
+/** Installation facts a sign-in flow may ask for; a fixed stub keeps the test off the Harness home. */
+const IDENTITY = { deviceId: () => '00000000-0000-4000-8000-000000000000', agentName: 'DeepSeek Harness' }
+
 /** A context with the record store, the seam, and every pi-ai login flow. */
 async function harness(): Promise<Context> {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-pi-login-'))
@@ -33,7 +36,7 @@ async function harness(): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
   await ctx.plugin(AuthorizationService)
-  registerPiAiFlows(ctx, { credentials: credentialStoreFrom(ctx), authContext: authContextFrom(ctx) })
+  registerPiAiFlows(ctx, { credentials: credentialStoreFrom(ctx), authContext: authContextFrom(ctx) }, IDENTITY)
   return ctx
 }
 
@@ -97,21 +100,34 @@ describe('pi-ai login flows', () => {
     // through its own prompt rather than leaving it to the settings form.
     expect(offered.find(entry => entry.key === recordKeyFor('deepseek'))?.methods.map(one => one.id))
       .toEqual(['api-key'])
-    // pi-ai ships Sign in with ChatGPT for `openai`, which needs an
-    // installation ID the harness does not supply; only the key login is offered.
+    // Sign in with ChatGPT is offered beside the API key: the adapter supplies
+    // the stable installation id that flow refuses to start without.
     expect(catalogProvider('openai')?.auth.oauth?.loginLabel).toBe('Sign in with ChatGPT')
-    expect(offered.find(entry => entry.key === recordKeyFor('openai'))?.methods.map(one => one.id))
-      .toEqual(['api-key'])
+    expect(offered.find(entry => entry.key === recordKeyFor('openai'))?.methods)
+      .toEqual([
+        { id: 'oauth', label: 'Sign in with ChatGPT' },
+        { id: 'api-key', label: catalogProvider('openai')?.auth.apiKey?.name },
+      ])
   })
 
   it('runs the pi-ai auth type the chosen method names', async () => {
     const ctx = await harness()
 
     await attempt(ctx, () => Promise.resolve())
-    expect(login).toHaveBeenLastCalledWith('openai-codex', 'oauth', expect.anything())
+    expect(login).toHaveBeenLastCalledWith('openai-codex', 'oauth', expect.anything(), expect.anything())
 
     await attempt(ctx, () => Promise.resolve(), { key: recordKeyFor('anthropic'), method: 'api-key' })
-    expect(login).toHaveBeenLastCalledWith('anthropic', 'api_key', expect.anything())
+    expect(login).toHaveBeenLastCalledWith('anthropic', 'api_key', expect.anything(), expect.anything())
+  })
+
+  it('gives the flow the installation identity a provider may require', async () => {
+    const ctx = await harness()
+
+    await attempt(ctx, () => Promise.resolve())
+
+    const options = login.mock.calls.at(-1)?.[3] as LoginOptions
+    expect(options.agentName).toBe('DeepSeek Harness')
+    expect(options.getDeviceId?.()).toBe('00000000-0000-4000-8000-000000000000')
   })
 
   it('commits what the login produced, where the adapter reads it back', async () => {

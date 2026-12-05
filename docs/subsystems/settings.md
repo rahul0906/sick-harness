@@ -45,7 +45,26 @@ Global model selection API over the LLM registry and the configured Agent defaul
  * @returns provider-grouped models, the deployment default, and isolated provider failures.
  */
 @Remote catalog(): Promise<ModelCatalog>
+
+/**
+ * List pi-ai provider sign-in flows available to the Models page.
+ * @returns one entry per flow, with whether a credential is already stored for it.
+ * @throws {RemoteError} `models/authorization-owner-only` when the caller is not the Host owner.
+ */
+@Remote async authorizationFlows(): Promise<readonly ModelAuthorizationEntry[]>
+
+/**
+ * Run one provider sign-in while streaming its notices and prompts to the browser.
+ * @param key - credential record of a registered pi-ai sign-in flow.
+ * @param method - authorization method the flow offers, such as `oauth`.
+ * @param signal - cancellation for this attempt, withdrawn when the browser stream closes.
+ * @returns a stream of notices, prompt lifecycle events, and one settlement; the browser answers prompts over the same stream.
+ * @throws {RemoteError} `models/authorization-owner-only` when the caller is not the Host owner.
+ */
+@Remote({ mode: 'stream' }) async *authorize( key: string, method: string, signal: AbortSignal, ): RemoteStream<ModelAuthorizationEvent, ModelAuthorizationResponse>
 ```
+
+Types: [RemoteStream](typert.md)
 
 Source: [`packages/api/settings-controller/src/models.ts`](../../packages/api/settings-controller/src/models.ts)
 

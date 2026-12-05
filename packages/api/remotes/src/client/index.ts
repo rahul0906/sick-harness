@@ -174,6 +174,10 @@ export type {
   LlmConfigurableProvider, LlmDiscoveredModel,
   LlmModelDiscoveryRequest, LlmNativeAuth, LlmProviderInfo,
 } from '@deepseek-ai/dsh-llm/types'
+export type { AuthorizationEntry } from '@deepseek-ai/dsh-authorization/types'
+export type {
+  ModelAuthorizationEntry, ModelAuthorizationEvent, ModelAuthorizationPrompt, ModelAuthorizationResponse,
+} from '@deepseek-ai/dsh-api-settings-controller/types'
 // Reference-discovery result vocabulary for the fileReferences and
 // sessionReferenceResolver namespaces.
 export type { FileReferenceCandidate } from '@deepseek-ai/dsh-file-reference/types'

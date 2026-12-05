@@ -30,6 +30,7 @@ async function bench(served?: string[]) {
     : { ok: true, value: { writable: true, hasDocument: true, namespaces: served.map(ns => view(ns)) } }))
   const remote = new TestRemote(ctx, {
     models: { catalog: models },
+    agentPresets: { list: vi.fn(() => Promise.resolve({ ok: true as const, value: { presets: [] } })) },
     settings: { describe: describeSettings },
   })
   await ctx.plugin({ inject: [...settingsInject], apply: settingsApply }).await()
@@ -50,11 +51,11 @@ describe('ui-settings-subagent apply', () => {
   })
 
   it('declares the services it uses', () => {
-    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.models', 'configForms'])
+    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.models', 'remote.agentPresets', 'configForms'])
   })
 
-  it('registers one page for both namespaces while the Host serves either, titled in the active locale', async () => {
-    const { ctx, slots } = await bench(['subagent', 'subagent-model-selection-settings'])
+  it('registers one page for its namespaces while the Host serves any, titled in the active locale', async () => {
+    const { ctx, slots } = await bench(['subagent', 'subagent-model-selection-settings', 'subagent-roles-settings'])
     declareRoot(slots)
 
     await ctx.plugin({ inject: [...inject], apply }).await()
@@ -65,11 +66,12 @@ describe('ui-settings-subagent apply', () => {
     expect(resolveSlotLabel(entry.options.label)).toBe('子智能体')
     expect(entry.locale).toBe(NS)
     const face = (entry.inject as () => Pick<SubagentCardFace, 'hooks'>)()
-    expect(Object.keys(face.hooks).sort()).toEqual(['subagentLimitsCard', 'subagentModelSelectionCard'])
+    expect(Object.keys(face.hooks).sort())
+      .toEqual(['subagentLimitsCard', 'subagentModelSelectionCard', 'subagentRolesCard'])
   })
 
-  it('registers the page when only the model namespace is served, and nothing when neither is', async () => {
-    const { ctx, slots, describeSettings } = await bench(['subagent-model-selection-settings'])
+  it('registers the page when only one namespace is served, and nothing when none are', async () => {
+    const { ctx, slots, describeSettings } = await bench(['subagent-roles-settings'])
     declareRoot(slots)
     await ctx.plugin({ inject: [...inject], apply }).await()
     await vi.waitFor(() => { expect(slots.entries('plugins.item')).toHaveLength(1) })

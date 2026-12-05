@@ -651,6 +651,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns the default-off settings namespace that Agent-scoped delegation tools sample when composing a new top-level Session.',
   },
   {
+    key: 'subagentRoles',
+    pkg: 'tool-subagent',
+    title: 'Delegation roles',
+    mode: 'core',
+    consumers: ['tool-subagent', 'ui-settings-subagent'],
+    note: 'Owns the settings namespace whose saved roles overlay a delegation tool’s configured roles and whose edits re-register the tool’s role choices.',
+  },
+  {
     key: 'credentials',
     pkg: 'credentials',
     title: 'Credential seam',

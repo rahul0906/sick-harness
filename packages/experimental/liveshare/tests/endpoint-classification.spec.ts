@@ -29,6 +29,11 @@ describe('viewer endpoint classification', () => {
 })
 
 describe('owner-only namespaces', () => {
+  it('keeps provider authorization owner-only', () => {
+    expect(VIEWER_ENDPOINT_CLASSES['models/authorizationFlows']).toBe('owner-only')
+    expect(VIEWER_ENDPOINT_CLASSES['models/authorize']).toBe('owner-only')
+  })
+
   it('classifies every permission preset endpoint, read or write, as owner-only', () => {
     const presets = Object.entries(VIEWER_ENDPOINT_CLASSES)
       .filter(([endpoint]) => endpoint.startsWith('permissionPresets/'))

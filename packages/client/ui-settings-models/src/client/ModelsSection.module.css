@@ -323,6 +323,76 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+.oauthRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oauthUnavailable,
+.oauthNotice,
+.oauthCode,
+.oauthError {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.oauthError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.oauthContent {
+  width: min(100%, 420px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.oauthLink {
+  color: var(--dsw-alias-link);
+  text-underline-offset: 2px;
+}
+
+.oauthCode code {
+  user-select: all;
+}
+
+.oauthPromptLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.oauthInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+}
+
+@media (pointer: coarse) {
+  .oauthInput {
+    font-size: 16px;
+  }
+}
+
+.oauthActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .helpButton {
   width: 16px;
   height: 16px;

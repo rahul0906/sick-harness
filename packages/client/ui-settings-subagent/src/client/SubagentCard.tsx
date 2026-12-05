@@ -7,6 +7,7 @@ import { SettingsForm } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { formLabels } from './locales.ts'
 import { SubagentLimitsFields } from './SubagentLimitsFields.tsx'
 import { SubagentModelSelectionFields } from './SubagentModelSelectionFields.tsx'
+import { SubagentRolesFields } from './SubagentRolesFields.tsx'
 import { subagentCardShell, type SubagentCardFace } from './subagent-card-controller.ts'
 import css from './SubagentCard.module.css'
 
@@ -23,9 +24,10 @@ export function SubagentCard(props: SubagentCardProps) {
   const { t } = props
   const limits = props.useSubagentLimitsCard(snapshot => snapshot)
   const models = props.useSubagentModelSelectionCard(snapshot => snapshot)
+  const roles = props.useSubagentRolesCard(snapshot => snapshot)
   const headingId = useId()
   if (props.view === 'summary') return t('subagentDescription')
-  const state = subagentCardShell(limits, models)
+  const state = subagentCardShell(limits, models, roles)
   return (
     <SettingsForm labels={formLabels(t)}
       state={state} onSave={props.save} onDiscard={props.discard}>
@@ -45,6 +47,15 @@ export function SubagentCard(props: SubagentCardProps) {
             <SubagentModelSelectionFields t={t} state={{ ...models, saving: state.saving }}
               toggleEnabled={props.toggleEnabled} toggleModel={props.toggleModel} retryCatalog={props.retryCatalog}
               selectDefault={props.selectDefault} />
+          </section>
+        )
+        : null}
+      {roles.available
+        ? (
+          <section className={css.section} aria-labelledby={`${headingId}-roles`}>
+            <h3 className={css.heading} id={`${headingId}-roles`}>{t('subagentRolesTitle')}</h3>
+            <SubagentRolesFields t={t} state={{ ...roles, saving: state.saving }} models={models}
+              addRole={props.addRole} removeRole={props.removeRole} editRole={props.editRole} />
           </section>
         )
         : null}

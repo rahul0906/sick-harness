@@ -1,5 +1,5 @@
 ---
-description: "dsh Web 客户端插件页上的子智能体设置页：subagent 命名空间的委派深度与并行容量，以及 subagent-model-selection 里的子智能体默认模型和 Agent 可选的模型，同一页一次保存。"
+description: "dsh Web 客户端插件页上的子智能体设置页：subagent 命名空间的委派深度与并行容量、subagent-model-selection 里的子智能体默认模型和 Agent 可选的模型，以及 subagent-roles-settings 里的具名委派角色，同一页一次保存。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-在侧栏打开**插件**，在官方分组里选择**子智能体**，即可设置委派可以多深、多宽，子智能体默认使用哪个模型，以及 Agent 可以为子智能体选择哪些模型。页面把 Host 的两个命名空间 `subagent` 与 `subagent-model-selection` 收在一次保存之下；Host 服务其中任一命名空间时页面就存在，并只显示被服务的部分。
+在侧栏打开**插件**，在官方分组里选择**子智能体**，即可设置委派可以多深、多宽，子智能体默认使用哪个模型，Agent 可以为子智能体选择哪些模型，以及每种具名委派角色使用哪个模型。页面把 Host 的三个命名空间 `subagent`、`subagent-model-selection` 与 `subagent-roles-settings` 收在一次保存之下；Host 服务其中任一命名空间时页面就存在，并只显示被服务的部分。
 
 ## 目录
 
@@ -29,6 +29,8 @@ kind: "package-reference"
 
 **模型选择**以**子智能体默认模型**开头：Agent 启动子智能体时未指定模型，子智能体就使用所选路由，而不是父 Agent 的模型；自带模型配置的委派工具仍使用自己的模型。**与父 Agent 相同**清除该选择；没有适配器公布的已保存路由仍可在**已保存但当前不可用**下选中。随后该部分把权限开关和精确的适配器路由一起暂存。开启时至少要选一条路由；关闭会保留已选路由以备后用。Host 已存储但没有适配器公布的路由留在**已保存但当前不可用**分组里并且仍可移除；加载失败的提供方会被报告而不隐藏其他提供方，加载失败时提供**重试**。
 
+**委派角色**为每个角色列出一行：id、提供方、模型、可选推理强度、可选 Agent preset，以及委派 Agent 在角色取值旁看到的可选描述。提供方、模型、推理强度和 Agent preset 使用当前目录；目录中缺失的已保存值仍可选，直到用户更改它。预设旁的信息按钮说明预设用于组装子 Agent，留空则使用部署默认值。保存前每行都需要唯一 id、提供方和模型；不完整或重复的 id 会让草稿留在页面上。已保存的行按 id 覆盖委派工具配置的同名角色，也可以新增 id；文档提交后工具会重新注册它的 `role` 选项，运行中的 Session 会在下一次装配时看到。
+
 一次**保存**通过各自的命名空间写入两个部分，每次写入都以其草稿读取时的修订号作栅栏。两次写入相互独立：Host 拒绝的部分保留草稿并报告失败，另一部分照常落地；被更新的 Host 修订号超越的模型草稿会以冲突形式报告并要求放弃，而不是覆盖较新的路由。离开页面即丢弃所有草稿。
 
 -----
@@ -39,7 +41,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节——点击展开</summary>
 
-宿主半侧是一个空的 `apply`，只为让本包占一条 Loader 行，客户端模块系统据此送出浏览器半侧。浏览器半侧通过 `ctx.configForms.get` 分别绑定两个命名空间：`SubagentLimitsCardController` 用 `ui-primitives` 的共享 `SettingsFormModel` 暂存运行限制，字段规格只接受不低于各自下限的安全整数；`SubagentModelSelectionCardController` 自己维护草稿，因为它的三个字段要作为一次带修订栅栏的 `mutate` 保存（清除默认路由即取消设置该字段），它在表单就绪后加载 `remote.models.catalog()` 并把已存储的路由与之合并，在 `llm/adapters-updated` 与 `settings/document-updated` 时重读目录，连接重置时丢弃草稿。`subagentCardFace` 把两者合成 `SubagentCard` 在共享 `SettingsForm` 里渲染的一个 face，保存时校验两部分并写入有改动的那些。页面通过 `ctx.configForms.whileServed` 监视两个命名空间，注册进插件页的 `plugins.item` slot。
+宿主半侧是一个空的 `apply`，只为让本包占一条 Loader 行，客户端模块系统据此送出浏览器半侧。浏览器半侧通过 `ctx.configForms.get` 分别绑定两个命名空间：`SubagentLimitsCardController` 用 `ui-primitives` 的共享 `SettingsFormModel` 暂存运行限制，字段规格只接受不低于各自下限的安全整数；`SubagentModelSelectionCardController` 自己维护草稿，因为它的三个字段要作为一次带修订栅栏的 `mutate` 保存（清除默认路由即取消设置该字段），它在表单就绪后加载 `remote.models.catalog()` 并把已存储的路由与之合并，在 `llm/adapters-updated` 与 `settings/document-updated` 时重读目录，连接重置时丢弃草稿。`subagentCardFace` 把两者合成 `SubagentCard` 在共享 `SettingsForm` 里渲染的一个 face，保存时校验两部分并写入有改动的那些。`SubagentRolesCardController` 在自己的表单 scope 上暂存行列表，校验唯一且完整的行，并把列表作为一次带修订栅栏的 `mutate` 写入；共享卡片 face 把它的动作与另外两部分合并在一次保存下。页面通过 `ctx.configForms.whileServed` 监视三个命名空间，注册进插件页的 `plugins.item` slot。
 
 </details>
 
@@ -69,7 +71,7 @@ kind: "package-reference"
 <a id="known-limitations-and-deferred-work"></a>
 
 - **清除默认值会恢复部署值**——**与父 Agent 相同**会移除用户覆盖值；自行设置了 `defaultModel` 的组合会回落到该路由，页面会将其报告为保存失败。
-- **目录只在三种信号下重读**——适配器变化、文档提交和重连；在这三者之外开始公布模型的提供方，要等下一次信号或点击**重试**才会出现。
+- **模型目录只在三种信号下重读**——适配器变化、文档提交和重连；在这三者之外开始公布模型的提供方，要等下一次信号或点击**重试**才会出现。
 
 <a id="dev-note"></a>
 ### 开发备注

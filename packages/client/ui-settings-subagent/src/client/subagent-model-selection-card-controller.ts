@@ -40,6 +40,8 @@ export interface SubagentModelCandidate extends AllowedSubagentModel {
 
 /** State rendered by the staged allowlist card. */
 export interface SubagentModelSelectionCardState extends SettingsFormShell {
+  /** Current provider catalog, including model reasoning choices. */
+  catalogGroups: readonly ModelProviderGroup[]
   /** Whether the draft enables model-facing child route selection. */
   enabled: boolean
   /** Live catalog joined with stored routes. */
@@ -405,6 +407,7 @@ export class SubagentModelSelectionCardController {
       saving: this.saving,
       failed: this.failed,
       enabled,
+      catalogGroups: this.catalogGroups,
       candidates: this.candidates(),
       defaultCandidates: this.defaultCandidates(),
       defaultKey: desiredDefault === undefined ? undefined : subagentModelKey(desiredDefault),

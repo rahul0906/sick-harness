@@ -14,6 +14,8 @@ function operations(discoverModels: ModelsOperations['discoverModels']): ModelsO
     storeCredential: vi.fn(),
     removeCredential: vi.fn(),
     writeSettings: vi.fn(),
+    authorizationFlows: vi.fn(async () => []),
+    authorize: vi.fn(() => { throw new Error('Authorization is not used by this test') }),
   }
 }
 
