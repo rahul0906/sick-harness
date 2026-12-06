@@ -8,6 +8,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {
   LlmDiscoveredModel, LlmModelDiscoveryRequest,
+  ModelAuthorizationEntry, ModelAuthorizationEvent, ModelAuthorizationResponse,
   SettingsNamespaceView, SettingsPathOpView,
 } from '@deepseek-ai/dsh-api-remotes/client'
 
@@ -29,6 +30,16 @@ export type ModelDiscoveryOutcome =
   | { readonly kind: 'found'; readonly models: readonly LlmDiscoveredModel[] }
   /** The interrogation was refused, with the Host's own diagnostic. */
   | { readonly kind: 'refused'; readonly message: string }
+
+/** One authorization stream bound to the Client that started it. */
+export interface ModelAuthorizationStream extends AsyncIterable<ModelAuthorizationEvent> {
+  /** Send an answer to a prompt yielded by this stream. */
+  send(response: ModelAuthorizationResponse): void
+  /** Half-close the prompt-response direction. */
+  end(): void
+  /** Cancel the attempt and release its transport. */
+  dispose(): void | Promise<void>
+}
 
 /** The Host operations the Models page and its cards invoke. */
 export interface ModelsOperations {
@@ -65,6 +76,10 @@ export interface ModelsOperations {
    * @returns the candidates, or the refusal.
    */
   discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest): Promise<ModelDiscoveryOutcome>
+  /** List the provider sign-in flows this Host can run. */
+  authorizationFlows(): Promise<readonly ModelAuthorizationEntry[]>
+  /** Start provider sign-in and return its interaction stream. */
+  authorize(key: string, method: string): ModelAuthorizationStream
 }
 
 /**
@@ -95,5 +110,11 @@ export function createModelsOperations(ctx: ClientContext): ModelsOperations {
         ? { kind: 'found', models: response.value }
         : { kind: 'refused', message: response.error.message }
     },
+    authorizationFlows: async () => {
+      const response = await ctx.remote.models.authorizationFlows()
+      if (!response.ok) throw new Error(response.error.message)
+      return response.value
+    },
+    authorize: (key, method) => ctx.remote.models.authorize(key, method),
   }
 }

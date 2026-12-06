@@ -8,6 +8,7 @@
  */
 
 import type { LlmModelBadge } from '@deepseek-ai/dsh-llm/types'
+import type { AuthorizationEntry, AuthorizationNotice, AuthorizationPrompt } from '@deepseek-ai/dsh-authorization/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -31,6 +32,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'models/provider-credentials-unavailable': Record<string, never>
     /** The account provider lists no model to save as the default. */
     'models/provider-models-unavailable': { readonly provider: string }
+    /** A sign-in attempt for this provider is already active. */
+    'models/authorization-busy': { readonly key: string }
+    /** Model-provider sign-in is restricted to the Host owner. */
+    'models/authorization-owner-only': Record<string, never>
   }
 }
 
@@ -91,3 +96,24 @@ export interface ModelCatalog {
   readonly groups: readonly ModelProviderGroup[]
   readonly failures: readonly ModelCatalogFailure[]
 }
+
+/** One provider authorization flow exposed to a configuration surface. */
+export type ModelAuthorizationEntry = AuthorizationEntry & { readonly credentialStored: boolean }
+
+/** A provider prompt without its process-local cancellation signal. */
+export type ModelAuthorizationPrompt = AuthorizationPrompt extends infer Prompt
+  ? Prompt extends { signal?: AbortSignal } ? Omit<Prompt, 'signal'> : never
+  : never
+
+/** One notice, human prompt lifecycle event, or outcome emitted during provider authorization. */
+export type ModelAuthorizationEvent =
+  | { readonly type: 'notice'; readonly notice: AuthorizationNotice }
+  | { readonly type: 'prompt'; readonly id: string; readonly prompt: ModelAuthorizationPrompt }
+  | { readonly type: 'prompt-withdrawn'; readonly id: string }
+  | { readonly type: 'settled'; readonly status: 'authorized' | 'cancelled' }
+  | { readonly type: 'failed'; readonly message: string }
+
+/** Browser response sent over the same logical stream as one authorization attempt. */
+export type ModelAuthorizationResponse =
+  | { readonly promptId: string; readonly answer: string }
+  | { readonly promptId: string; readonly declined: true }

@@ -49,6 +49,7 @@ kind: "package-reference"
 | `modelSelection` | `false` | 公开可选子级路由字段；要求提供方支持 `agentOptions` |
 | `modelDiscovery` | `false` | 注册 `list_subagent_models`；每个工具作用域仅在一个实例上启用 |
 | `agentOptions` | — | 配置的子级 `provider`、`model`、适配器所有的 `reasoningEffort` 与正整数 `maxTokens` 默认值；要求提供方支持 `agentOptions`，并会覆盖提供方持有的路由默认值 |
+| `roles` | — | 具名委派角色（`provider`、`model`、可选适配器 `reasoningEffort`、`agentPreset` 与面向模型的 `description`），作为模型可选的 `role` 枚举公开；角色 preset 必须属于该实例提供的选项 |
 | `agentPreset` | — | 独立子级 preset 的默认 id；要求进程内 spawn |
 | `allowedAgentPresets` | — | 非空 preset-id 白名单，作为模型可选的 `agent_preset` 枚举；与 `agentPreset` 同时配置时必须包含后者 |
 | `maxDepth` | Host 设置（`1`） | 绝对委派深度上限（`0` 禁止委派）；`'provider-managed'` 不向进程外提供方发送上限 |
@@ -72,11 +73,34 @@ kind: "package-reference"
 
 在 [preset 插件列表](../../preset/agent-preset-registry/README.zh.md)中配置 persona 与工具。包含 `persona` 或 `toolFilter` 的工具配置在加载时会报迁移错误。本地子级采用共享的 [preset 恢复规则](../subagent/README.zh.md#restoring-child-composition)。
 
+<a id="selecting-a-child-llm"></a>
 ### 选择子级 LLM
 
 设置 `modelSelection: true` 后，该实例公开可选的 `provider`、`model` 和 `reasoning_effort` 字段；未设置的实例拒绝选择字段。在每个工具作用域的一个实例上设置 `modelDiscovery: true`，以注册 `list_subagent_models`；该选项独立于 `modelSelection`，默认关闭。同一作用域的第二个发现工具所有者会注册失败。发现工具随其所属插件实例存续，在委派提供方缺席时仍然可用，并在该实例卸载时移除。Web 与 Desktop preset 为 spawn 启用发现和路由字段，为 fork 保持两者关闭。允许模型选择的委派工具在显式选择路由时、发现工具在每次调用时读取 Host 的 `/model-selection-settings` 服务，因此设置编辑会对所有运行中、已恢复和子 Session 的下一次调用生效。启用时，发现和显式选择允许其精确路由列表。设置关闭或未挂载时，只允许父 Agent 当前生效的 provider/model 及其支持的强度。启用但路由列表为空、格式无效或重复时，读取该设置的每次调用都会抛出错误码为 `INVALID_MODEL_SELECTION_SETTINGS` 的 `SubagentError`。普通委派和关闭模型选择的工具不读取路由列表；Host 设置关闭时也不读取该列表。Session 不记录授权；忽略早期的 `subagent/model-selection-policy` 事件。路由字段要求后端公布 `agentOptions`；进程内 Spawn、Fork 和 DSH SDK 满足条件，ACP、Codex 和 Claude Code 会使挂载失败。
 
 同一 Host 设置中可选的 `defaultModel` 路由，会在允许模型选择的委派工具收到不含路由字段的调用时取代对父 Agent 的继承，无论显式选择是否启用；工具配置或提供方自有的路由默认值优先于它，未设置 `modelSelection` 的工具忽略它。与未指定强度的显式 provider/model 组合一样，它使用所选模型的默认强度。每次调用时都会读取该路由，因此编辑会在下一次委派时生效；模型不会被告知默认路由是哪一个，`provider` 参数描述保留其省略字段时的措辞。清除用户设置的值后，如果组合设置了部署的 `defaultModel`，则恢复为该值。
+
+```yaml
+- name: '@deepseek-ai/dsh-tool-subagent'
+  config:
+    provider: spawn
+    toolName: subagent
+    allowedAgentPresets: [review]
+    roles:
+      implement:
+        provider: acme
+        model: acme-fast
+        description: writes the change
+      review:
+        provider: openai
+        model: gpt-6.1-sol
+        reasoningEffort: high
+        agentPreset: review
+```
+
+`roles` 把角色 id 映射到该角色所指的子级路由与可选 preset，因此模型可以通过可选的 `role` 参数把昂贵的规划或评审工作交给一个模型，把实现工作交给另一个。角色的路由属于部署配置而非模型请求：它不需要 Host 的模型选择授权，会覆盖 `agentOptions` 与提供方自有的路由默认值，而调用中指定的 `provider` 与 `model` 仍然优先。未指定 `role` 的调用保持常规继承，Host 的 `defaultModel` 只在没有角色贡献路由时生效。角色的 `agentPreset` 只在调用省略 `agent_preset` 时提供组合；指定该实例无法选择的 preset，或在实例未配置 preset 选择时配置角色 preset，都会使挂载失败。角色要求提供方支持 `agentOptions`，角色 preset 还要求提供方支持独立的 `agentPreset`。
+
+Subagent 设置页（Plugins 中的 Subagent）通过 `subagent-roles-settings` 命名空间和本包的 `roles-settings` 条目编辑已保存的角色。保存的角色按 id 覆盖工具配置的同名角色，也可以新增 id；工具把两者合并进 `role` 枚举，并在已保存角色变化时重新注册定义，因此运行中的 Session 会在下一次装配时看到新的选择。保存的角色不需要 Host 的模型选择授权，其指定的 preset 必须是本工具提供的选项，否则该次委派以 `PRESET_NOT_ALLOWED` 失败。
 
 一次调用需同时提供 `provider` 与 `model`；`reasoning_effort` 要求同一次调用包含这两个字段。仅指定强度的调用会在查询路由或创建子级之前被拒绝。省略全部三个字段时，保留配置的子级默认值与现有回退行为。静态的 `provider.agentRouteDefaults` 在存在时构成提供方／模型基线；工具配置与模型字段会在路由相关强度合并和确切路由预检前覆盖它。没有这些默认值的提供方捕获父代理的 `agent.model.current()`，包括刚选中、尚未使用的模型，并保留配置的 `maxTokens`。本地子级在校验和启动期间使用该选择。创建后可通过[子代理控制 API](../subagent/README.zh.md#child-model-choices)切换模型。显式提供提供方／模型组合但省略强度时，会清除配置及继承的强度，即使路由未变，也由所选模型解析自己的默认值。实时 LLM 适配器在创建子 agent 前校验有效路由。目录成员资格只提供建议，因此适配器接受时，模型可以使用未列出的 id。
 
@@ -112,6 +136,8 @@ kind: "package-reference"
 |---|---|
 | [`src/index.ts`](src/index.ts) | 工具注册、提供方生命周期镜像、activation 请求 |
 | [`src/preset-selection.ts`](src/preset-selection.ts) | preset 默认值、模型白名单与选择引导 |
+| [`src/roles-settings.ts`](src/roles-settings.ts) | Subagent 设置页保存的委派角色 |
+| [`src/roles.ts`](src/roles.ts) | 委派角色：解析 role 参数、生成子级选项，以及加载期校验 |
 | [`src/model-selection.ts`](src/model-selection.ts) | 请求／配置合并与实时 LLM 路由预检 |
 | [`src/model-selection-settings.ts`](src/model-selection-settings.ts) | 每次委派和发现调用时读取的宿主所有 opt-in 设置 |
 | [`src/model-selection-state.ts`](src/model-selection-state.ts) | 已停用 Session 策略事件的声明，保留以便读取已发布的 Session 日志 |

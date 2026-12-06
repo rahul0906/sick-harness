@@ -51,6 +51,8 @@ async function fixture(options: { failChoices?: boolean } = {}) {
         groups: [{ id: 'p', name: 'Provider', models: [{ id: 'm', name: 'Model', description: 'x' }] }] },
     },
     initializeDefaultModel: async () => ({ ok: true, value: undefined }),
+    authorizationFlows: async () => ({ ok: true, value: [] }),
+    authorize: () => { throw new Error('Provider authorization is not used by this test') },
   } satisfies Context['remote']['models'])
   ctx.provide('locale', new LocaleRuntime(ctx))
   const selectPanel = vi.fn()

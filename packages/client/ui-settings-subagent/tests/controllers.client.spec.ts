@@ -8,6 +8,10 @@ import {
   subagentModelCandidates,
   type SubagentModelSelectionSettings,
 } from '../src/client/subagent-model-selection-card-controller.ts'
+import {
+  SubagentRolesCardController,
+  type SubagentRolesSettings,
+} from '../src/client/subagent-roles-card-controller.ts'
 
 /** Make the stub behave like a Host that accepts every write. */
 function acceptWrites<T>(host: StubConfigForm<T>): void {
@@ -42,6 +46,11 @@ function acceptWrites<T>(host: StubConfigForm<T>): void {
 /** The card plugin's context, scripted down to the namespaces a card reaches. */
 function ctxWith(namespaces: object) {
   return { remote: namespaces } as never
+}
+
+/** A card context whose preset catalog offers nothing, as a fresh installation reports it. */
+function ctxWithEmptyPresets() {
+  return ctxWith({ agentPresets: { list: async () => ({ ok: true, value: { presets: [] } }) } })
 }
 
 function modelsApi(options: {
@@ -614,8 +623,10 @@ describe('shared Subagent card actions', () => {
   function card() {
     const limits = stubConfigForm<SubagentLimitsSettings>()
     const models = stubConfigForm<SubagentModelSelectionSettings>()
+    const roleHost = stubConfigForm<SubagentRolesSettings>()
     const limitFace = new SubagentLimitsCardController(limits.scope).inject()
     const modelFace = new SubagentModelSelectionCardController(models.scope, modelsApi().ctx).inject()
+    const roleFace = new SubagentRolesCardController(roleHost.scope, ctxWithEmptyPresets()).inject()
     limits.publish({
       status: 'ready', writable: true, revision: 2,
       value: { maxDepth: 3, maxActiveSubagents: 8 },
@@ -625,14 +636,20 @@ describe('shared Subagent card actions', () => {
       status: 'ready', writable: true, revision: 5,
       value: { enabled: false, allowedModels: [{ provider: 'alpha', model: 'fast' }] }, user: {},
     })
+    roleHost.publish({
+      status: 'ready', writable: true, revision: 7,
+      value: { roles: [] }, user: {},
+    })
     acceptWrites(limits)
     acceptWrites(models)
-    const face = subagentCardFace(limitFace, modelFace)
+    acceptWrites(roleHost)
+    const face = subagentCardFace(limitFace, modelFace, roleFace)
     const state = () => subagentCardShell(
       face.hooks.subagentLimitsCard.getSnapshot(),
       face.hooks.subagentModelSelectionCard.getSnapshot(),
+      face.hooks.subagentRolesCard.getSnapshot(),
     )
-    return { limits, models, face, state }
+    return { limits, models, roleHost, face, state }
   }
 
   it('saves both drafts through their existing namespaces from one action', async () => {
@@ -711,5 +728,80 @@ describe('shared Subagent card actions', () => {
     await vi.waitFor(() => { expect(state()).toMatchObject({ saving: false, dirty: false, failed: false }) })
     expect(limits.mutate).toHaveBeenCalledOnce()
     expect(models.mutate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('SubagentRolesCardController', () => {
+  function rolesHost() {
+    const host = stubConfigForm<SubagentRolesSettings>()
+    host.publish({
+      status: 'ready', writable: true, revision: 3,
+      value: { roles: [] }, user: {},
+    })
+    acceptWrites(host)
+    const controller = new SubagentRolesCardController(host.scope, ctxWithEmptyPresets())
+    const face = controller.inject()
+    return { host, controller, face, state: () => face.hooks.subagentRolesCard.getSnapshot() }
+  }
+
+  it('stages an added row and saves it under the revision its draft read', async () => {
+    const { host, face, state } = rolesHost()
+    face.addRole()
+    expect(state().dirty).toBe(true)
+    expect(state().invalid).toBe(true)
+
+    face.editRole(0, { id: 'review', provider: 'openai', model: 'gpt-6.1-sol', description: 'audits a change' })
+    face.save()
+    await vi.waitFor(() => { expect(state().saving).toBe(false) })
+
+    expect(host.mutate).toHaveBeenCalledWith([{
+      op: 'set',
+      path: ['roles'],
+      value: [{ id: 'review', provider: 'openai', model: 'gpt-6.1-sol', description: 'audits a change' }],
+    }], 3)
+    expect(state()).toMatchObject({ dirty: false, invalid: false, failed: false })
+  })
+
+  it('refuses to save rows that are incomplete or repeat an id', async () => {
+    const { host, face, state } = rolesHost()
+    face.addRole()
+    face.editRole(0, { id: 'review', provider: 'openai' })
+    face.save()
+    await Promise.resolve()
+    expect(state().invalid).toBe(true)
+    expect(host.mutate).not.toHaveBeenCalled()
+  })
+
+  it('drops a draft a newer Host revision superseded', async () => {
+    const { host, face, state } = rolesHost()
+    face.addRole()
+    face.editRole(0, { id: 'review', provider: 'openai', model: 'gpt-6.1-sol' })
+    host.publish({
+      status: 'ready', writable: true, revision: 4,
+      value: { roles: [{ id: 'implement', provider: 'acme', model: 'fast' }] }, user: {},
+    })
+    expect(state().conflicted).toBe(true)
+
+    face.discard()
+    expect(state()).toMatchObject({ conflicted: false, dirty: false })
+  })
+
+  it('keeps the saved rows when the draft is discarded', () => {
+    const { host, face, state } = rolesHost()
+    host.publish({
+      status: 'ready', writable: true, revision: 3,
+      value: { roles: [{ id: 'review', provider: 'openai', model: 'gpt-6.1-sol' }] }, user: {},
+    })
+    face.addRole()
+    expect(state().roles).toHaveLength(2)
+    face.discard()
+    expect(state().roles).toHaveLength(1)
+  })
+
+  it('ignores edits while the Host stores settings read-only', () => {
+    const { host, face, state } = rolesHost()
+    host.publish({ status: 'ready', writable: false, revision: 3, value: { roles: [] }, user: {} })
+    face.addRole()
+    expect(state().roles).toHaveLength(0)
   })
 })

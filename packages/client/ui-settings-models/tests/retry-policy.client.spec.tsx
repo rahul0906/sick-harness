@@ -67,6 +67,8 @@ function mount(namespace: SettingsNamespaceView, settingsPath: string[] = []) {
     removeCredential: vi.fn(() => Promise.resolve(undefined)),
     writeSettings,
     discoverModels: vi.fn<ModelsOperations['discoverModels']>(() => Promise.resolve({ kind: 'found', models: [] })),
+    authorizationFlows: vi.fn(async () => []),
+    authorize: vi.fn(() => { throw new Error('Authorization is not used by this test') }),
   }
   const onClose = vi.fn()
   render(<ProviderEditor provider="route" displayName="Route" namespace={namespace} schema={settingsSchema}

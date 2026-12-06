@@ -16,13 +16,18 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { projectToolSchema } from '@deepseek-ai/dsh-tools'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
+import type { SubagentStartRequest } from '@deepseek-ai/dsh-subagent'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as tool from '../src/index.ts'
 import { SubagentPresetSelection } from '../src/preset-selection.ts'
+import { selectDelegationRole } from '../src/roles.ts'
+import SubagentRolesSettings from '../src/roles-settings.ts'
+import { SUBAGENT_ROLES_NAMESPACE } from '../src/roles-settings.ts'
 import { mountScriptedProvider, type Config as ProviderConfig } from './scripted-provider.ts'
 import { callSubagent, text } from './harness.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 
 const contexts: Context[] = []
 const roots: string[] = []
@@ -383,5 +388,157 @@ describe('spawn preset selection', () => {
     expect(text(retried)).toContain('started subagent')
     await ctx.subagents.waitForTreeWork(handle.agent)
     expect(ctx.tools.get('subagent', handle.agent)).toBe(definition)
+  })
+})
+
+describe('delegation roles', () => {
+  const REASONING = {
+    efforts: [
+      { id: brandString<ReasoningEffortId>('low'), name: 'Low' },
+      { id: brandString<ReasoningEffortId>('high'), name: 'High' },
+    ],
+    defaultEffort: brandString<ReasoningEffortId>('high'),
+  } as const
+
+  /** Serve the route roles select; the scripted provider never asks for a model request itself. */
+  function serveRoute(ctx: Context, reasoning = false): void {
+    ctx.llm.registerAdapter(['route-provider'], new MockAdapter(['hang'], reasoning ? REASONING : undefined))
+  }
+
+  /** The start request the scripted provider recorded for one delegation. */
+  function startedRequest(onStart: ReturnType<typeof vi.fn>, index = 0): SubagentStartRequest {
+    const request = onStart.mock.calls[index]?.[0] as SubagentStartRequest | undefined
+    if (request === undefined) throw new Error('the scripted provider did not start a child')
+    return request
+  }
+
+  it('runs the requested role on its configured model and keeps tool output limits', async () => {
+    const { ctx, onStart } = await setup({
+      agentOptions: { maxTokens: 321 },
+      roles: {
+        implement: { provider: 'route-provider', model: 'cheap-model', reasoningEffort: brandString<ReasoningEffortId>('low') },
+      },
+    })
+    serveRoute(ctx, true)
+
+    expect((await callSubagent(ctx, { ...args, role: 'implement' })).isError).not.toBe(true)
+
+    const request = startedRequest(onStart)
+    expect(request.agentOptions).toMatchObject({
+      provider: 'route-provider', model: 'cheap-model', reasoningEffort: 'low', maxTokens: 321,
+    })
+    expect(request).not.toHaveProperty('agentPreset')
+  })
+
+  it('keeps ordinary inheritance when the call names no role', async () => {
+    const { ctx, onStart } = await setup({
+      roles: { implement: { provider: 'route-provider', model: 'cheap-model' } },
+    })
+
+    expect((await callSubagent(ctx, args)).isError).not.toBe(true)
+    expect(startedRequest(onStart).agentOptions?.provider).toBeUndefined()
+  })
+
+  it('composes the role preset unless the call selects one', async () => {
+    const config = {
+      allowedAgentPresets: ['writer', 'reviewer'],
+      roles: { review: { provider: 'route-provider', model: 'review-model', agentPreset: 'reviewer' } },
+    }
+    const { ctx, onStart } = await setup(config)
+    serveRoute(ctx)
+
+    expect((await callSubagent(ctx, { ...args, role: 'review' })).isError).not.toBe(true)
+    expect(startedRequest(onStart)).toMatchObject({
+      agentPreset: 'reviewer',
+      agentOptions: { provider: 'route-provider', model: 'review-model' },
+    })
+
+    expect((await callSubagent(ctx, { ...args, role: 'review', agent_preset: 'writer' })).isError).not.toBe(true)
+    expect(startedRequest(onStart, 1).agentPreset).toBe('writer')
+  })
+
+  it('advertises the configured roles and rejects an unknown one', async () => {
+    const { ctx, onStart } = await setup({
+      roles: {
+        implement: { provider: 'route-provider', model: 'cheap-model', description: 'writes code' },
+        review: { provider: 'route-provider', model: 'review-model' },
+      },
+    })
+    const schema = ctx.tools.getAll().find(schema => schema.name === 'subagent')
+    expect(schema).toHaveProperty('parameters.properties.role.enum', ['implement', 'review'])
+    const advertised = JSON.stringify(schema)
+    expect(advertised).toContain('implement: writes code.')
+    expect(advertised).not.toContain('review:')
+
+    const rejected = await callSubagent(ctx, { ...args, role: 'absent' })
+    expect(rejected.isError).toBe(true)
+    expect(text(rejected)).toContain('must be one of ["implement","review"]')
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
+  it('enforces the role enum for callers that bypass argument validation', () => {
+    const roles = { review: { provider: 'p', model: 'm' } }
+    expect(() => selectDelegationRole(roles, 'absent')).toThrow(/role must be one of: review/)
+    expect(selectDelegationRole(roles, '')).toBeUndefined()
+    expect(selectDelegationRole(roles, 'review')).toEqual({ provider: 'p', model: 'm' })
+  })
+
+  it('lets saved Host roles add and override configured roles', async () => {
+    const { ctx, onStart } = await setup({
+      roles: { implement: { provider: 'route-provider', model: 'config-model' } },
+    })
+    await ctx.plugin(SubagentRolesSettings, {
+      roles: [
+        { id: 'implement', provider: 'route-provider', model: 'host-model' },
+        { id: 'review', provider: 'route-provider', model: 'host-review', description: 'audits a change' },
+      ],
+    })
+    ctx.emit('settings/document-updated', SUBAGENT_ROLES_NAMESPACE, 1)
+    serveRoute(ctx)
+
+    const schema = ctx.tools.getAll().find(schema => schema.name === 'subagent')
+    expect(schema).toHaveProperty('parameters.properties.role.enum', ['implement', 'review'])
+    expect(JSON.stringify(schema)).toContain('review: audits a change.')
+
+    expect((await callSubagent(ctx, { ...args, role: 'implement' })).isError).not.toBe(true)
+    expect(startedRequest(onStart).agentOptions).toMatchObject({ provider: 'route-provider', model: 'host-model' })
+
+    expect((await callSubagent(ctx, { ...args, role: 'review' })).isError).not.toBe(true)
+    expect(startedRequest(onStart, 1).agentOptions).toMatchObject({ provider: 'route-provider', model: 'host-review' })
+  })
+
+  it('refuses a Host role whose preset this tool cannot mount', async () => {
+    const { ctx, onStart } = await setup({ allowedAgentPresets: ['writer', 'reviewer'] })
+    await ctx.plugin(SubagentRolesSettings, {
+      roles: [{ id: 'plan', provider: 'route-provider', model: 'plan-model', agentPreset: 'absent' }],
+    })
+    ctx.emit('settings/document-updated', SUBAGENT_ROLES_NAMESPACE, 1)
+    serveRoute(ctx)
+
+    const rejected = await callSubagent(ctx, { ...args, role: 'plan' })
+    expect(rejected.isError).toBe(true)
+    expect(text(rejected)).toContain('agent preset "absent"')
+    expect(rejected.error?.info).toEqual({ name: 'SubagentError', code: 'PRESET_NOT_ALLOWED' })
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
+  it('mounts an offered preset a Host role composes', async () => {
+    const { ctx, onStart } = await setup({ allowedAgentPresets: ['writer', 'reviewer'] })
+    await ctx.plugin(SubagentRolesSettings, {
+      roles: [{ id: 'review', provider: 'route-provider', model: 'review-model', agentPreset: 'reviewer' }],
+    })
+    ctx.emit('settings/document-updated', SUBAGENT_ROLES_NAMESPACE, 1)
+    serveRoute(ctx)
+
+    expect((await callSubagent(ctx, { ...args, role: 'review' })).isError).not.toBe(true)
+    expect(startedRequest(onStart).agentPreset).toBe('reviewer')
+  })
+
+  it.each([
+    { roles: { plan: { provider: 'p', model: 'm', agentPreset: 'reviewer' } } },
+    { allowedAgentPresets: ['writer'], roles: { plan: { provider: 'p', model: 'm', agentPreset: 'reviewer' } } },
+    { roles: { plan: { provider: '', model: 'm' } } },
+  ])('rejects role configuration it cannot honor: %j', async (config) => {
+    await expect(setup(config)).rejects.toThrow()
   })
 })

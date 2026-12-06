@@ -486,6 +486,25 @@ defaultRoute(): AllowedModelRoute | undefined
 
 Source: [`packages/subagent/tool-subagent/src/model-selection-settings.ts`](../../packages/subagent/tool-subagent/src/model-selection-settings.ts)
 
+<a id="ctxsubagentroles--subagentrolesconfig"></a>
+
+### `ctx.subagentRoles` — `SubagentRolesConfig`
+
+Host settings owner read by delegation tools for user-defined roles.
+
+```ts cordis-catalog
+/**
+ * Read the saved roles as the tool consumes them. Each call samples the live
+ * setting, so an edit applies to the next delegation in every Session.
+ * @returns a detached id-to-role map, or undefined when the user saved none.
+ */
+roles(): Record<string, DelegationRole> | undefined
+```
+
+Types: [DelegationRole](../../packages/subagent/tool-subagent/README.md#selecting-a-child-llm)
+
+Source: [`packages/subagent/tool-subagent/src/roles-settings.ts`](../../packages/subagent/tool-subagent/src/roles-settings.ts)
+
 <a id="ctxsubagents--subagentruntime"></a>
 
 ### `ctx.subagents` — `SubagentRuntime`

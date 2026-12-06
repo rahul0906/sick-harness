@@ -63,6 +63,11 @@
     - id: subagent-model-selection-settings
       name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
 
+    # User-defined delegation roles, read by every delegation tool at each call
+    # and re-registered into the tool schema when the document changes.
+    - id: subagent-roles-settings
+      name: '@deepseek-ai/dsh-tool-subagent/roles-settings'
+
     - id: message-feedback
       name: '@deepseek-ai/dsh-message-feedback'
       config:

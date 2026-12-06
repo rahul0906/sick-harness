@@ -49,6 +49,7 @@ Load the subagent service, an in-process or remote backend, and this tool; then 
 | `modelSelection` | `false` | Expose optional child route fields; requires provider `agentOptions` support |
 | `modelDiscovery` | `false` | Register `list_subagent_models`; enable on one instance per tool scope |
 | `agentOptions` | — | Configured child `provider`, `model`, adapter-owned `reasoningEffort`, and positive `maxTokens` defaults; requires provider `agentOptions` support and overlays any provider-owned route defaults |
+| `roles` | — | Named delegation roles (`provider`, `model`, optional adapter-owned `reasoningEffort`, `agentPreset`, and model-facing `description`) exposed as the model's optional `role` enum; a role preset must be one this instance offers |
 | `agentPreset` | — | Default independent child preset id; requires in-process spawn |
 | `allowedAgentPresets` | — | Non-empty preset-id allowlist exposed as the model's optional `agent_preset` enum; must include `agentPreset` when both are set |
 | `maxDepth` | Host setting (`1`) | Absolute delegation-depth cap (`0` forbids delegation); `'provider-managed'` sends no cap to an out-of-process provider |
@@ -77,6 +78,28 @@ Compose persona and tools in the [preset plugin list](../../preset/agent-preset-
 Set `modelSelection: true` to expose optional `provider`, `model`, and `reasoning_effort` fields; instances without it reject selection fields. Set `modelDiscovery: true` on one instance per tool scope to register `list_subagent_models`; it defaults off independently of `modelSelection`. A second discovery owner in the same scope fails to register. Discovery follows its owning plugin instance, remains available when its delegation provider is absent, and is removed when that instance unloads. Web and Desktop presets enable discovery and route fields on spawn and leave both disabled on fork. Explicit selection by a model-selectable delegation tool and each discovery call read the Host’s `/model-selection-settings` service, so a settings edit applies to the next call in every running, restored, and child Session. When enabled, discovery and explicit selection permit its exact route list. When it is disabled or not mounted, they permit only the parent Agent’s current effective provider/model and its supported efforts. An enabled setting with an empty, malformed, or repeated route list rejects each call that reads it with `SubagentError` code `INVALID_MODEL_SELECTION_SETTINGS`. Ordinary delegation and tools with model selection disabled do not read the route list; a disabled Host setting also leaves the list unread. Sessions record no authorization; earlier `subagent/model-selection-policy` events are ignored. Route fields require a backend that advertises `agentOptions`; in-process Spawn and Fork and DSH SDK qualify, while ACP, Codex, and Claude Code fail the mount.
 
 The same Host setting's optional `defaultModel` route replaces parent inheritance for a call without route fields on a model-selectable delegation tool, whether or not explicit selection is enabled; tool-configured or provider-owned route defaults take precedence over it, and tools without `modelSelection` ignore it. Like an explicit pair without an effort, it uses the selected model's default effort. The route is read at each call, so an edit applies to the next delegation; the model is not told which route is the default, and the `provider` parameter description keeps its omitted-field wording. Clearing the user value restores the deployment's `defaultModel`, if the composition sets one.
+
+```yaml
+- name: '@deepseek-ai/dsh-tool-subagent'
+  config:
+    provider: spawn
+    toolName: subagent
+    allowedAgentPresets: [review]
+    roles:
+      implement:
+        provider: acme
+        model: acme-fast
+        description: writes the change
+      review:
+        provider: openai
+        model: gpt-6.1-sol
+        reasoningEffort: high
+        agentPreset: review
+```
+
+`roles` maps a role id to the child route and optional preset that role means, so the model can send expensive planning or review work to one model and implementation work to another through the optional `role` argument. A role's route is deployment configuration, not a model request: it needs no Host model-selection authorization, and it overlays `agentOptions` and any provider-owned route defaults while `provider` and `model` named in the call still win. A call without `role` keeps ordinary inheritance, and the Host's `defaultModel` applies only when no role contributes a route. A role's `agentPreset` supplies the composition only when the call omits `agent_preset`; naming an unreachable preset, or a role preset while the instance configures no preset selection, fails the mount. Roles require a provider with `agentOptions` support, and a role preset additionally requires independent `agentPreset` support.
+
+The Subagent settings page (Plugins, then Subagent) edits saved roles through the `subagent-roles-settings` namespace and this package's `roles-settings` row. A saved role overlays a configured role with the same id and may add ids of its own; the tool registers the union in its `role` enum and re-registers the definition when the saved roles change, so a running Session sees the new choices at its next assembly. A saved role carries no Host model-selection authorization, and the preset it names must be one this tool offers, otherwise that delegation fails with `PRESET_NOT_ALLOWED`.
 
 A call supplies `provider` and `model` together; `reasoning_effort` requires both fields in the same call. An effort-only call rejects before route lookup or child creation. Omitting all three fields preserves configured child defaults and their existing fallback behavior. Static `provider.agentRouteDefaults`, when present, form the provider/model baseline; tool configuration and model fields overlay it before route-aware effort merging and exact-route preflight. Providers without these defaults capture the parent's `agent.model.current()` selection, including a choice the parent has yet to use, and retain the configured `maxTokens`. Local creation keeps that choice through validation and startup. Later choices use the [subagent control API](../subagent/README.md#child-model-choices). An explicit provider/model pair without an effort clears configured and inherited effort, even when the route is unchanged, so the selected model resolves its default. The live LLM adapter validates the effective route before child creation. Catalog membership remains advisory, so a model can use an unlisted id when its adapter accepts it.
 
@@ -112,6 +135,8 @@ The tool's description derives from `provider.inheritsParentContext`: a fresh ch
 |---|---|
 | [`src/index.ts`](src/index.ts) | Tool registration, provider lifecycle mirroring, activation requests |
 | [`src/preset-selection.ts`](src/preset-selection.ts) | Preset defaults, model allowlist, and selection guidance |
+| [`src/roles-settings.ts`](src/roles-settings.ts) | The Subagent settings page's saved delegation roles |
+| [`src/roles.ts`](src/roles.ts) | Delegation roles: parsing the role argument, its child options, and load-time validation |
 | [`src/model-selection.ts`](src/model-selection.ts) | Request/config merge and live LLM route preflight |
 | [`src/model-selection-settings.ts`](src/model-selection-settings.ts) | Host-owned opt-in setting read at each delegation and discovery call |
 | [`src/model-selection-state.ts`](src/model-selection-state.ts) | Declaration of the retired Session policy event, kept so released Session logs stay readable |
@@ -141,11 +166,11 @@ Read these pages when the package-level contract is not enough; they move from t
 
 #### What the model sees
 
-The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
+The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. `roles` adds the `role` enum and, when a role declares a `description`, that sentence beside its value. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
 
 #### Token effect
 
-Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while preset selection adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
+Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, `roles` adds one enum parameter, while preset selection adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
 
 #### KV Cache effect
 

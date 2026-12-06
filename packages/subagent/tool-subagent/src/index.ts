@@ -9,6 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
+import type {} from '@deepseek-ai/dsh-settings'
 import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { AgentOptions } from '@deepseek-ai/dsh-agent'
@@ -31,6 +32,15 @@ import {
 import type { AllowedModelRoute, DelegationModelRequest } from './model-selection.ts'
 import { registerListSubagentModels } from './list-models.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
+import {
+  assertDelegationRoles, delegationRoleChoices, delegationRoleOptions, selectDelegationRole, type DelegationRole,
+} from './roles.ts'
+import { SUBAGENT_ROLES_NAMESPACE } from './roles-settings.ts'
+
+/** Untrusted role selection from model/tool JSON. */
+interface DelegationRoleRequest {
+  readonly role?: unknown
+}
 // Retains the released Session event declaration in emitted declarations.
 import './model-selection-state.ts'
 import type {} from './model-selection-settings.ts'
@@ -71,6 +81,23 @@ export interface Config extends PresetSelectionConfig {
    */
   agentOptions?: AgentOptions
   /**
+   * Delegation roles the model may request, keyed by role id.
+   *
+   * A role is one deployment-chosen child route (`provider`, `model`, optional
+   * `reasoningEffort`) and, when declared, the agent preset the child runs
+   * under. The model selects a role through the optional `role` argument, so a
+   * costly planning or review model and a cheaper implementation model coexist
+   * on one tool. A role route is deployment configuration, so it needs no Host
+   * model-selection authorization: naming the role is what selects the model.
+   * It overlays `agentOptions` and any provider-owned route defaults while route
+   * fields named in the call still win. A role's `agentPreset` supplies the
+   * composition only when the call omits `agent_preset`, and it must be one of
+   * this instance's preset choices; otherwise the mount fails. Roles require a
+   * provider with `agentOptions` support, and a role preset additionally requires
+   * `agentPreset` support.
+   */
+  roles?: Record<string, DelegationRole> | undefined
+  /**
    * Maximum child depth: a non-negative safe integer (`0` forbids delegation),
    * or `'provider-managed'` to send no cap. A numeric cap
    * requires the provider's `depthLimit` capability (mount fails loud
@@ -102,6 +129,12 @@ export const Config: z<Config> = z.object({
   }),
   agentPreset: z.string().min(1),
   allowedAgentPresets: (z.array(z.string().min(1)).min(1) as z<string[] | undefined>).default(undefined),
+  roles: z.dict(z.object({
+    provider: z.string().min(1).required(),
+    model: z.string().min(1).required(),
+    reasoningEffort: z.string().min(1) as z<ReasoningEffortId | undefined>,
+    agentPreset: z.string().min(1),
+  })).default({}) as z<Record<string, DelegationRole> | undefined>,
   maxDepth: z.union([z.natural().max(Number.MAX_SAFE_INTEGER), z.const('provider-managed' as const)]),
 })
 
@@ -156,9 +189,21 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
   const presets = new SubagentPresetSelection(config)
+  /**
+   * Roles in effect: this row's declarations overlaid by the user's saved roles.
+   * The Host setting wins for a shared id and may add ids of its own.
+   */
+  const rolesInEffect = (): Record<string, DelegationRole> => ({
+    ...config.roles ?? {},
+    ...ctx.get('subagentRoles')?.roles() ?? {},
+  })
+  /** Role ids and their model-facing descriptions, which the tool schema carries. */
+  const roleSignature = (roles: Record<string, DelegationRole>): string =>
+    JSON.stringify(Object.entries(roles).map(([id, role]) => [id, role.description ?? '']))
   if (presets.configured && ctx.get('agentPresets') === undefined) {
     throw new Error('tool-subagent: agent preset selection requires the agent-presets service')
   }
+  assertDelegationRoles(config.roles, presets.selectable, presets.configured)
   // Direct apply() bypasses Schemastery's numeric constraints. A direct-apply
   // omission stays capless (the schema default only runs through the loader).
   if (config.maxDepth !== 'provider-managed') assertSubagentMaxDepth(config.maxDepth)
@@ -167,6 +212,11 @@ export function apply(ctx: Context, config: Config): void {
   const modelSelectionEnabled = config.modelSelection === true
 
   const assertSubagentProviderConfiguration = (subagentProvider: SubagentProvider): void => {
+    // Only this row's declared roles gate the mount. A saved role is user data
+    // that can change at any time, so the call that uses one owns its failure
+    // instead of removing the tool from every Session until the document is fixed.
+    const roles = config.roles ?? {}
+    const rolePresetConfigured = Object.values(roles).some(role => role.agentPreset !== undefined)
     presets.assertProvider(subagentProvider)
     if (ctx.subagents.resolveMaxDepth(config.maxDepth) !== undefined && !subagentProvider.capabilities.depthLimit) {
       throw new Error(
@@ -182,6 +232,17 @@ export function apply(ctx: Context, config: Config): void {
     if (modelSelectionEnabled && !subagentProvider.capabilities.agentOptions) {
       throw new Error(
         `tool-subagent: provider "${subagentProvider.name}" does not support child model selection`,
+      )
+    }
+    if (Object.keys(roles).length > 0 && !subagentProvider.capabilities.agentOptions) {
+      throw new Error(
+        `tool-subagent: provider "${subagentProvider.name}" does not support child agentOptions required by roles`,
+      )
+    }
+    if (rolePresetConfigured
+      && (!subagentProvider.capabilities.agentPreset || subagentProvider.inheritsParentContext)) {
+      throw new Error(
+        `tool-subagent: provider "${subagentProvider.name}" does not support the independent agent preset a role composes`,
       )
     }
   }
@@ -209,9 +270,17 @@ export function apply(ctx: Context, config: Config): void {
 
   // Load order and HMR replacement can change provider availability while
   // this fiber remains active.
-  let mounted: { subagentProvider: SubagentProvider; definition: ToolDefinition; disposeTool: () => void } | undefined
+  let mounted: {
+    subagentProvider: SubagentProvider
+    definition: ToolDefinition
+    disposeTool: () => Promise<void>
+    roleSignature: string
+  } | undefined
   const mount = (subagentProvider: SubagentProvider): void => {
     assertSubagentProviderConfiguration(subagentProvider)
+    const roles = rolesInEffect()
+    const roleIds = Object.keys(roles)
+    const rolePresetConfigured = Object.values(roles).some(role => role.agentPreset !== undefined)
     const wording = providerWording(subagentProvider.inheritsParentContext)
     const providerRouteDefaults = subagentProvider.agentRouteDefaults
     const providerSource = config.modelDiscovery === true ? ' Use a provider id listed by `list_subagent_models`.' : ''
@@ -256,6 +325,17 @@ export function apply(ctx: Context, config: Config): void {
             description: presets.description,
           },
         },
+        ...roleIds.length === 0 ? {} : {
+          role: {
+            type: 'string' as const,
+            enum: roleIds,
+            description: 'Delegation role for this child. Each role runs on its configured model'
+              + (rolePresetConfigured ? ' and agent preset' : '')
+              + '.' + delegationRoleChoices(roles)
+              + ' Omit to use the default child model'
+              + (rolePresetConfigured ? ' and preset' : '') + '.',
+          },
+        },
         ...modelSelectionEnabled ? {
           provider: {
             type: 'string' as const,
@@ -292,9 +372,20 @@ export function apply(ctx: Context, config: Config): void {
           throw new ToolContextUnavailableError('subagent tool requires a calling agent (exec.agent was undefined)')
         }
 
-        const agentPreset = presets.resolve(args as PresetSelectionRequest)
+        const role = selectDelegationRole(rolesInEffect(), (args as DelegationRoleRequest).role)
+        const requestedPreset = (args as PresetSelectionRequest).agent_preset
+        const explicitPreset = requestedPreset !== undefined && requestedPreset !== '' ? requestedPreset : undefined
+        let agentPreset: string | undefined
+        if (explicitPreset !== undefined) agentPreset = presets.resolve({ agent_preset: explicitPreset })
+        else if (role?.agentPreset !== undefined) {
+          presets.assertRolePreset(role.agentPreset)
+          agentPreset = role.agentPreset
+        } else agentPreset = presets.resolve({})
         const modelRequest = delegationModelRequest(args as DelegationModelRequest)
-        const settingsRoute = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultRoute(subagentProvider)
+        const roleOptions = delegationRoleOptions(role)
+        const settingsRoute = hasDelegationModelRequest(modelRequest) || roleOptions !== undefined
+          ? undefined
+          : settingsDefaultRoute(subagentProvider)
         const routes = modelSelectionEnabled && hasDelegationModelRequest(modelRequest)
           ? ctx.get('subagentModelSelection')?.allowedRoutes()
           : undefined
@@ -303,12 +394,18 @@ export function apply(ctx: Context, config: Config): void {
         const requiresRoutePreflight = hasDelegationModelRequest(modelRequest)
           || hasConfiguredLlmSelection(config.agentOptions)
           || settingsRoute !== undefined
-        // Like an explicit route, the settings route clears configured and inherited effort so the model's default applies.
-        const configuredChildAgentOptions = settingsRoute !== undefined
-          ? { ...config.agentOptions, ...settingsRoute, reasoningEffort: undefined }
-          : requiresRoutePreflight && providerRouteDefaults !== undefined
-            ? { ...providerRouteDefaults, ...config.agentOptions }
-            : config.agentOptions
+          || roleOptions !== undefined
+        // The role's route is the most specific configured choice: it overlays
+        // tool defaults and provider-owned defaults, while route fields named in
+        // the call still overlay it. Like an explicit route, the settings route
+        // clears configured and inherited effort so the model's default applies.
+        const configuredChildAgentOptions = roleOptions !== undefined
+          ? { ...providerRouteDefaults, ...config.agentOptions, reasoningEffort: undefined, ...roleOptions }
+          : settingsRoute !== undefined
+            ? { ...config.agentOptions, ...settingsRoute, reasoningEffort: undefined }
+            : requiresRoutePreflight && providerRouteDefaults !== undefined
+              ? { ...providerRouteDefaults, ...config.agentOptions }
+              : config.agentOptions
         const requestedChildAgentOptions = requestedAgentOptions(
           configuredChildAgentOptions,
           modelRequest,
@@ -321,8 +418,8 @@ export function apply(ctx: Context, config: Config): void {
           if (llm === undefined) {
             throw new ToolContextUnavailableError('cannot resolve the selected child LLM route because the `llm` service is unavailable')
           }
-          const inheritParentReasoningEffort = providerRouteDefaults === undefined && !hasDelegationModelRequest(modelRequest)
-            && settingsRoute === undefined
+          const inheritParentReasoningEffort = roleOptions === undefined && providerRouteDefaults === undefined
+            && !hasDelegationModelRequest(modelRequest) && settingsRoute === undefined
           await preflightChildLlmRoute(
             llm,
             parentOptions,
@@ -359,8 +456,7 @@ export function apply(ctx: Context, config: Config): void {
       },
     })
     const disposeTool = ctx.effect(() => ctx.tools.register(definition))
-    // oxlint-disable-next-line typescript/no-misused-promises -- Tool and guidance disposal are synchronous.
-    mounted = { subagentProvider, definition, disposeTool }
+    mounted = { subagentProvider, definition, disposeTool, roleSignature: roleSignature(roles) }
   }
 
   // Register listeners before checking presence so no synchronous change is missed.
@@ -369,9 +465,20 @@ export function apply(ctx: Context, config: Config): void {
   })
   ctx.on('subagent/provider-removed', (name) => {
     if (name !== config.provider || mounted === undefined) return
-    mounted.disposeTool()
+    void mounted.disposeTool()
     mounted = undefined
   })
+  // Role ids and descriptions are part of the tool schema, so a settings edit
+  // re-registers the definition. Live Agents pick up the new enum on their next
+  // assembly; a delegation already running is unaffected.
+  ctx.on('settings/document-updated', (ns) => {
+    if (ns !== SUBAGENT_ROLES_NAMESPACE || mounted === undefined) return
+    if (roleSignature(rolesInEffect()) === mounted.roleSignature) return
+    const subagentProvider = mounted.subagentProvider
+    void mounted.disposeTool()
+    mounted = undefined
+    mount(subagentProvider)
+  }, { global: true })
   const present = ctx.subagents.getProvider(config.provider)
   if (present !== undefined) {
     mount(present)

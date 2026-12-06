@@ -3297,6 +3297,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
         returns: 'provider-grouped models, the deployment default, and isolated provider failures.',
       },
+      {
+        signature: '@Remote async authorizationFlows(): Promise<readonly ModelAuthorizationEntry[]>',
+        description: 'List pi-ai provider sign-in flows available to the Models page.',
+        parameters: [],
+        returns: 'one entry per flow, with whether a credential is already stored for it.',
+        throws: ['{RemoteError} `models/authorization-owner-only` when the caller is not the Host owner.'],
+      },
+      {
+        signature: '@Remote({ mode: \'stream\' }) async *authorize( key: string, method: string, signal: AbortSignal, ): RemoteStream<ModelAuthorizationEvent, ModelAuthorizationResponse>',
+        description: 'Run one provider sign-in while streaming its notices and prompts to the browser.',
+        parameters: [{ name: 'key', description: 'credential record of a registered pi-ai sign-in flow.' }, { name: 'method', description: 'authorization method the flow offers, such as `oauth`.' }, { name: 'signal', description: 'cancellation for this attempt, withdrawn when the browser stream closes.' }],
+        returns: 'a stream of notices, prompt lifecycle events, and one settlement; the browser answers prompts over the same stream.',
+        throws: ['{RemoteError} `models/authorization-owner-only` when the caller is not the Host owner.'],
+      },
     ],
   },
   {
@@ -5087,6 +5101,19 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Read the route a child uses when its delegation names none. Each call samples the live setting, independently of `enabled` and `allowedModels`.',
         parameters: [],
         returns: 'a detached route, or undefined when the setting names none.',
+      },
+    ],
+  },
+  {
+    key: 'subagentRoles',
+    summary: 'Host settings owner read by delegation tools for user-defined roles.',
+    description: 'Host settings owner read by delegation tools for user-defined roles.',
+    methods: [
+      {
+        signature: 'roles(): Record<string, DelegationRole> | undefined',
+        description: 'Read the saved roles as the tool consumes them. Each call samples the live setting, so an edit applies to the next delegation in every Session.',
+        parameters: [],
+        returns: 'a detached id-to-role map, or undefined when the user saved none.',
       },
     ],
   },
@@ -8342,6 +8369,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type DeepSeekLlmApiJson = null | boolean | number | string | DeepSeekLlmApiJson[] | {\n    [key: string]: DeepSeekLlmApiJson;\n};',
   },
   {
+    name: 'DelegationRole',
+    declaration: 'export interface DelegationRole {\n    readonly provider: string;\n    readonly model: string;\n    readonly reasoningEffort?: ReasoningEffortId | undefined;\n    readonly agentPreset?: string | undefined;\n    readonly description?: string | undefined;\n}',
+  },
+  {
     name: 'DeliveryRetentionBounds',
     declaration: 'export interface DeliveryRetentionBounds {\n    readonly days: number;\n    readonly records: number;\n}',
   },
@@ -10220,6 +10251,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'Model',
     declaration: 'export interface Model {\n    current(): Readonly<ModelSelection> | undefined;\n    select(selection: Readonly<ModelSelection>): void;\n}',
+  },
+  {
+    name: 'ModelAuthorizationEntry',
+    declaration: 'export type ModelAuthorizationEntry = AuthorizationEntry & {\n    readonly credentialStored: boolean;\n};',
+  },
+  {
+    name: 'ModelAuthorizationEvent',
+    declaration: 'export type ModelAuthorizationEvent = {\n    readonly type: \'notice\';\n    readonly notice: AuthorizationNotice;\n} | {\n    readonly type: \'prompt\';\n    readonly id: string;\n    readonly prompt: ModelAuthorizationPrompt;\n} | {\n    readonly type: \'prompt-withdrawn\';\n    readonly id: string;\n} | {\n    readonly type: \'settled\';\n    readonly status: \'authorized\' | \'cancelled\';\n} | {\n    readonly type: \'failed\';\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ModelAuthorizationPrompt',
+    declaration: 'export type ModelAuthorizationPrompt = AuthorizationPrompt extends infer Prompt ? Prompt extends {\n    signal?: AbortSignal;\n} ? Omit<Prompt, \'signal\'> : never : never;',
+  },
+  {
+    name: 'ModelAuthorizationResponse',
+    declaration: 'export type ModelAuthorizationResponse = {\n    readonly promptId: string;\n    readonly answer: string;\n} | {\n    readonly promptId: string;\n    readonly declined: true;\n};',
   },
   {
     name: 'ModelCatalog',

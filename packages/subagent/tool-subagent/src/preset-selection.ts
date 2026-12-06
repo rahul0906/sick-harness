@@ -38,6 +38,14 @@ export class SubagentPresetSelection {
     return this.config.allowedAgentPresets
   }
 
+  /**
+   * Preset ids this instance can select: the allowlist, or the configured default alone.
+   * @returns every preset a delegation through this instance can run under.
+   */
+  get selectable(): readonly string[] {
+    return this.config.allowedAgentPresets ?? (this.config.agentPreset === undefined ? [] : [this.config.agentPreset])
+  }
+
   /** Model-visible selection and default guidance. */
   get description(): string {
     const fallback = this.config.agentPreset === undefined
@@ -54,6 +62,26 @@ export class SubagentPresetSelection {
     if (this.configured && (!provider.capabilities.agentPreset || provider.inheritsParentContext)) {
       throw new Error(`tool-subagent: provider "${provider.name}" does not support independent agent preset selection`)
     }
+  }
+
+  /**
+   * Enforce that a delegation role's preset is one this instance can mount.
+   *
+   * Recorded definitions are validated at load; a role saved in Host settings
+   * can change at any time, so the executor rechecks the value it is about to
+   * use and refuses a child whose composition the tool cannot honor.
+   * @param presetId - preset id the selected role composes.
+   * @throws {SubagentError} `PRESET_NOT_ALLOWED` when this instance cannot select that preset.
+   */
+  assertRolePreset(presetId: string): void {
+    if (this.selectable.includes(presetId)) return
+    throw new SubagentError(
+      `the selected delegation role composes agent preset "${presetId}", which this tool does not offer`
+        + (this.configured
+          ? `; select one of: ${this.selectable.join(', ')}`
+          : '; configure agentPreset or allowedAgentPresets to offer presets'),
+      'PRESET_NOT_ALLOWED',
+    )
   }
 
   /**

@@ -7,39 +7,51 @@
  * @module dsh-llm-pi-ai/login
  */
 
-import type { AuthEvent, AuthPrompt, AuthType, Provider } from '@earendil-works/pi-ai'
+import type { AuthEvent, AuthPrompt, AuthType, LoginOptions, Provider } from '@earendil-works/pi-ai'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AuthorizationMethod, AuthorizationPrompt, AuthorizationSession } from '@deepseek-ai/dsh-authorization'
 import { isCredentialKeySegment } from '@deepseek-ai/dsh-credentials'
 import { catalogProvider, catalogProviderIds } from './catalog.ts'
 import { recordKeyFor } from './auth.ts'
 import type { PiAiAuthInjection } from './adapter.ts'
+import { installationDeviceId } from './installation-id.ts'
 import { createModels } from './models.ts'
 
+/** Product name introduced to a provider that names the app during sign-in. */
+const AGENT_NAME = 'DeepSeek Harness'
+
+/** The installation facts a sign-in flow needs, supplied per composition. */
+export interface PiAiLoginIdentity {
+  /**
+   * Stable UUID of this installation. Providers that key a subscription
+   * sign-in to the app refuse to start without one.
+   */
+  deviceId(): string
+  /** App name the provider records for the first registration of this installation. */
+  agentName: string
+}
+
 /**
- * Catalog providers whose OAuth login this adapter does not offer. pi-ai's Sign
- * in with ChatGPT (`openai`) identifies the installation to OpenAI with a
- * stable UUID that the app supplies through `LoginOptions.getDeviceId`, and it
- * refuses to start without one. The harness keeps no installation ID meant for
- * a third-party account sign-in, so the route signs in with an API key.
+ * The identity the Harness home provides.
+ * @returns this installation's persisted sign-in identity.
  */
-const UNSERVED_OAUTH: ReadonlySet<string> = new Set(['openai'])
+export function installationLoginIdentity(): PiAiLoginIdentity {
+  return { deviceId: installationDeviceId, agentName: AGENT_NAME }
+}
 
 /**
  * The login methods one catalog provider offers.
  *
- * A method appears only when pi-ai can actually run it: `oauth` carries a
- * `login` that runs without app-supplied login options except for the
- * providers in {@link UNSERVED_OAUTH}, while an api-key method has one only
- * when the provider collects its key interactively — which every installed one
- * currently does, so a key is typed into pi-ai's own prompt rather than into
- * the settings form.
+ * A method appears only when pi-ai can actually run it: `oauth` when the
+ * provider ships OAuth, and an api-key method when the provider collects its
+ * key interactively — which every installed one currently does, so a key is
+ * typed into pi-ai's own prompt rather than into the settings form.
  * @param provider - the installed catalog provider, if pi-ai ships one.
  * @returns its methods, most preferred first; empty when it offers no login.
  */
 function loginMethods(provider: Provider | undefined): AuthorizationMethod[] {
   const methods: AuthorizationMethod[] = []
-  const oauth = provider === undefined || UNSERVED_OAUTH.has(provider.id) ? undefined : provider.auth.oauth
+  const oauth = provider?.auth.oauth
   if (oauth !== undefined) methods.push({ id: 'oauth', label: oauth.loginLabel ?? oauth.name })
   const apiKey = provider?.auth.apiKey
   if (apiKey?.login !== undefined) methods.push({ id: 'api-key', label: apiKey.name })
@@ -127,8 +139,14 @@ function restate(prompt: AuthPrompt): AuthorizationPrompt {
  * moment the plugin mounts rather than appearing once a profile does.
  * @param ctx - the plugin context carrying `ctx.authorization`.
  * @param auth - the injectables every collection here is built with.
+ * @param identity - installation facts a sign-in flow may ask for; omission uses this Harness home's persisted identity.
  */
-export function registerPiAiFlows(ctx: Context, auth: PiAiAuthInjection): void {
+export function registerPiAiFlows(
+  ctx: Context,
+  auth: PiAiAuthInjection,
+  identity: PiAiLoginIdentity = installationLoginIdentity(),
+): void {
+  const loginOptions: LoginOptions = { getDeviceId: () => identity.deviceId(), agentName: identity.agentName }
   for (const providerId of catalogProviderIds()) {
     const provider = catalogProvider(providerId)
     const [first, ...rest] = loginMethods(provider)
@@ -165,7 +183,7 @@ export function registerPiAiFlows(ctx: Context, auth: PiAiAuthInjection): void {
           signal: session.signal,
           notify: (event) => { relay(event, session) },
           prompt: prompt => session.prompt(restate(prompt)),
-        })
+        }, loginOptions)
       },
     })
   }

@@ -50,6 +50,7 @@ import type { SettingsSchemaOperations } from './schema-operations.ts'
 import type { en } from './locales.ts'
 import { ApiKeyInput } from './ApiKeyInput.tsx'
 import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './RetryPolicyEditor.tsx'
+import { ProviderAuthorization } from './ProviderAuthorization.tsx'
 import styles from './ModelsSection.module.css'
 
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
@@ -525,6 +526,14 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     }
     return (
       <>
+        {family === 'pi-ai' && props.nativeAuth?.oauth === true && (
+          <ProviderAuthorization
+            provider={props.provider}
+            displayName={props.displayName}
+            operations={props.operations}
+            t={t}
+          />
+        )}
         {!keylessNativeAuth
           && <div className={styles['field']}>
             <span className={styles['fieldLabel']}>
