@@ -79,7 +79,7 @@ async function fixture(plan: () => Promise<unknown>, fail = false) {
     action: face(injected('conversation.chat.assistant-actions', ReadAloudAction), 'toggle') as Record<string, unknown> & ReadAloudActionInjected,
     notice: face(injected('conversation.input.overlay', ReadAloudNotice), 'leave', 'dismissNotice') as Record<string, unknown> & ReadAloudNoticeInjected,
     settings: face(
-      injected('plugins.bundle.config', ReadAloudSettings), 'signIn', 'configure', 'toggleSample', 'stopSample', 'dismissSampleNotice',
+      injected('plugins.bundle.config', ReadAloudSettings), 'configure', 'toggleSample', 'stopSample', 'dismissSampleNotice',
     ) as Record<string, unknown> & ReadAloudSettingsInjected,
   })
   return { ctx, unmount, synthesize, configure, sample, audio, requested, closed, faces }
@@ -153,26 +153,6 @@ it('saves the voice and plays the audition through the mounted Remote', async ()
     await vi.waitFor(() => { expect(settings.hooks.reader.getSnapshot().sampleNotice).toMatchObject({ kind: 'failed' }) })
     settings.dismissSampleNotice(settings.hooks.reader.getSnapshot().sampleNotice!.seq)
     expect(settings.hooks.reader.getSnapshot().sampleNotice).toBeNull()
-  } finally {
-    await b.ctx.fiber.dispose()
-  }
-})
-
-it('follows the account sign-in entry and opens it only while present', async () => {
-  const b = await fixture(async () => ({ ok: true, value: PLAN }))
-  try {
-    await b.ctx.plugin({ inject: [...inject], apply: ctx => mountReadAloud(ctx, REMOTE) })
-    const { settings } = b.faces()
-    expect(settings.hooks.accountSignIn.getSnapshot()).toBe(false)
-    expect(() => { settings.signIn() }).not.toThrow()
-    const open = vi.fn()
-    const account = b.ctx.plugin({ apply: (ctx: Context) => { ctx.provide('accountSignIn', { open } as never) } })
-    await account
-    await vi.waitFor(() => { expect(settings.hooks.accountSignIn.getSnapshot()).toBe(true) })
-    settings.signIn()
-    expect(open).toHaveBeenCalledOnce()
-    await account.dispose()
-    expect(settings.hooks.accountSignIn.getSnapshot()).toBe(false)
   } finally {
     await b.ctx.fiber.dispose()
   }

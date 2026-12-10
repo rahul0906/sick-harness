@@ -134,6 +134,7 @@ async function fixture(test: TestContext) {
     const output = join(cwd, 'tools.json')
     const patch = join(cwd, 'observer.patch.yml')
     await writeFile(patch, JSON.stringify([
+      { id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } },
       { id: 'session-title-llm', disabled: true },
       { insert: [{ id: 'tool-parity-observer', name: observer,
         config: { output, cwd, directories: { '<cwd>': cwd, '<root>': root },
@@ -144,7 +145,7 @@ async function fixture(test: TestContext) {
     let inventory: Observation
     if (side === 'sdk') {
       const harness = new DeepSeekHarness({
-        cwd, processCwd: cwd, dshHome: join(cwd, 'home'), env, model: 'deepseek-v4-pro',
+        cwd, processCwd: cwd, dshHome: join(cwd, 'home'), env, provider: 'deepseek-official', model: 'deepseek-v4-pro',
         patches: [patch],
       })
       const abort = (): void => { void harness.close() }

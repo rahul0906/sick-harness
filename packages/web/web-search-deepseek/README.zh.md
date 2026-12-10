@@ -1,5 +1,5 @@
 ---
-description: "ctx.web 的 DeepSeek 搜索提供方：部署方如何通过 Anthropic 兼容 Messages API 挂载 DeepSeek 原生 web 搜索，并逐次解析凭据。"
+description: "ctx.web 的 DeepSeek 搜索提供方：部署方如何通过 Anthropic 兼容 Messages API 挂载 DeepSeek 原生 web 搜索，并逐次解析 API 密钥。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-有了 `dsh-web-search-deepseek`，harness 可以通过 DeepSeek 原生搜索检索 web，使用 DeepSeek 账号登录或部署已有的 `DEEPSEEK_API_KEY`。当部署希望使用 DeepSeek 原生搜索、并接受一次搜索在延迟与 token 上消耗一个完整模型轮次时选择它；[dsh-web-deepseek-api](../web-deepseek-api/README.zh.md) 中的 DeepSeek Search 与 Fetch API 无需模型轮次即可检索。结果来自 DeepSeek 的结构化搜索块，绝不取自回复文本。对没有可用凭据的模型请求，提供方报告自身未就绪，因此 `dsh-tool-web` 会对该请求撤下 `web_search`；仍然到达的调用，或缺少搜索结果块的响应，都以结构化错误失败。
+有了 `dsh-web-search-deepseek`，harness 可以通过 DeepSeek 原生搜索检索 web，使用 DeepSeek API 密钥。当部署希望使用 DeepSeek 原生搜索、并接受一次搜索在延迟与 token 上消耗一个完整模型轮次时选择它；[dsh-web-deepseek-api](../web-deepseek-api/README.zh.md) 中的 DeepSeek Search 与 Fetch API 无需模型轮次即可检索。结果来自 DeepSeek 的结构化搜索块，绝不取自回复文本。对没有可用密钥的模型请求，提供方报告自身未就绪，因此 `dsh-tool-web` 会对该请求撤下 `web_search`；仍然到达的调用，或缺少搜索结果块的响应，都以结构化错误失败。
 
 ## 目录
 
@@ -25,15 +25,15 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在已加载 web 服务和为它释放凭据的 [`dsh-deepseek-auth`](../../account/deepseek-auth/README.zh.md) 的组合中挂载本提供方；它以 `deepseek-official` 搜索提供方身份注册，因此当它是唯一可用的搜索后端时，`ctx.web.search()` 会自动解析到它；没有配置搜索提供方时，为 `deepseek-official` 或 `deepseek-account` 模型路由上的模型请求发起的搜索也解析到它（[提供方选择](../web/README.zh.md#provider-selection)）——也可以用 `searchProvider: deepseek-official` 固定。
+在已加载 web 服务和来自 [`dsh-deepseek-auth`](../../account/deepseek-auth/README.zh.md) 的 API 密钥解析器的组合中挂载本提供方；它以 `deepseek-official` 搜索提供方身份注册，因此当它是唯一可用的搜索后端时，`ctx.web.search()` 会自动解析到它；没有配置搜索提供方时，为 `deepseek-official` 模型路由上的请求发起的搜索也解析到它（[提供方选择](../web/README.zh.md#provider-selection)）——也可以用 `searchProvider: deepseek-official` 固定。
 
 ### 何时选择
 
-当部署希望使用 DeepSeek 原生服务端 web 搜索、且其用户登录 DeepSeek 账号或持有 `DEEPSEEK_API_KEY` 时选择此后端——提供方按[鉴权](#authentication)所述复用这些凭据。一次搜索比专用检索端点更重：DeepSeek 在完整模型轮次内执行搜索，因此每次搜索都要预期一次 Messages 调用的延迟与生成 token，每次请求最多 `maxUses` 次服务端搜索。DeepSeek 不对它按次收费，因此其成本是该模型轮次的 token。当延迟占主导时避免使用它。
+当部署希望使用 DeepSeek 原生服务端 web 搜索、且可通过 `ctx.credentials` 或启动环境提供 `DEEPSEEK_API_KEY` 时选择此后端。一次搜索比专用检索端点更重：DeepSeek 在完整模型轮次内执行搜索，因此每次搜索都要预期一次 Messages 调用的延迟与生成 token，每次请求最多 `maxUses` 次服务端搜索。DeepSeek 不对它按次收费，因此其成本是该模型轮次的 token。当延迟占主导时避免使用它。
 
 ### 最小配置
 
-加载 web 服务、DeepSeek 鉴权服务与本提供方；密钥在已挂载 `ctx.credentials` 服务时从其解析，否则从进程环境解析。辅助搜索调用有独立的端点设置，使用 Anthropic 兼容基址 `https://api.deepseek.com/anthropic/v1`，并追加 `/messages`。它读取 `$DEEPSEEK_SEARCH_BASE_URL`，与会话适配器的 `$DEEPSEEK_BASE_URL` 相互独立；`dsh` 启动器从启动环境或 `$DSH_HOME/.env` 接受这两个变量，绝不从项目 `.env` 接受（[app-boot](../../boot/app-boot/README.zh.md)）。
+加载 web 服务、[`dsh-deepseek-auth`](../../account/deepseek-auth/README.zh.md) 与本提供方；密钥在已挂载 `ctx.credentials` 服务时从其解析，否则从进程环境解析。辅助搜索调用有独立的端点设置，使用 Anthropic 兼容基址 `https://api.deepseek.com/anthropic/v1`，并追加 `/messages`。它读取 `$DEEPSEEK_SEARCH_BASE_URL`，与会话适配器的 `$DEEPSEEK_BASE_URL` 相互独立；`dsh` 启动器从启动环境或 `$DSH_HOME/.env` 接受这两个变量，绝不从项目 `.env` 接受（[app-boot](../../boot/app-boot/README.zh.md)）。
 
 ```yaml
 - name: '@deepseek-ai/dsh-web'
@@ -46,7 +46,7 @@ kind: "package-reference"
 
 | 字段 | 默认值 | 含义 |
 |---|---|---|
-| `apiKey` | 未设置 | DeepSeek API 密钥字面值；优先使用 `apiKeyEnv`，避免密钥进入配置。非空字面值优先于 `apiKeyEnv`；账号 token 优先于两者 |
+| `apiKey` | 未设置 | DeepSeek API 密钥字面值；优先使用 `apiKeyEnv`，避免密钥进入配置。非空字面值优先于 `apiKeyEnv` |
 | `apiKeyEnv` | `DEEPSEEK_API_KEY` | 每次搜索通过 `ctx.credentials` 解析的凭据引用；没有该服务时从进程环境解析。需要 API 密钥却解析不到时，搜索以 `WEB_PROVIDER_CREDENTIAL_MISSING` 失败 |
 | `baseURL` | `https://api.deepseek.com/anthropic/v1` | Anthropic 兼容端点基址；追加 `/messages`。缺省时回退到 `$DEEPSEEK_SEARCH_BASE_URL`；无法解析时提供方不可用 |
 | `model` | `deepseek-v4-flash` | Anthropic 格式模型名称 |
@@ -59,9 +59,9 @@ kind: "package-reference"
 <a id="authentication"></a>
 ### 鉴权
 
-当发起会话最近的 `request/context` 事件指明 `deepseek-account` 模型路由，搜索端点与该路由的基础地址同源，且 `ctx.deepseekAuth` 为搜索端点释放了账号登录凭据时，搜索使用 DeepSeek 账号鉴权。只有同源时才会索取该凭据，因此它不会发往其他部署的搜索端点。账号服务仅在已登录时、且仅对部署配置的推理 origin（默认 `https://api.deepseek.com`）释放凭据。这类搜索只发送该凭据的请求头 `x-dsh-auth-token`，即使配置了 API 密钥也是如此。其余所有搜索，包括没有发起会话的调用以及端点属于其他 origin 的搜索，都把 API 密钥同时作为 `x-api-key` 与 `Authorization: Bearer` 发送。账号鉴权的搜索收到 HTTP 401 时以 `WEB_PROVIDER_ERROR` 失败，附带登录指引而非端点指引，并通过凭据自身的失效操作只作废该搜索实际发送的凭据：更新的登录不受影响，凭据删除失败或错误正文读取被取消既不会跳过作废，也不会替换所报告的失败。API 密钥请求的 401 与所有 HTTP 403 不影响账号登录状态。账号退登时仍在途的账号鉴权搜索会通过凭据的 `revoked` 信号结束，并以 `WEB_PROVIDER_ERROR` 失败，附带登录指引。
+每次搜索都发送配置的字面密钥，或通过 `ctx.deepseekAuth` 解析 `apiKeyEnv`（默认为 `DEEPSEEK_API_KEY`）；请求同时携带 `x-api-key` 与 `Authorization: Bearer`。请求使用配置的端点或 `$DEEPSEEK_SEARCH_BASE_URL`。HTTP 401 和 403 使用 `WEB_PROVIDER_ERROR` 失败，不会更改已存储的凭据。
 
-提供方的 `ready()` 回答模型请求将发起的搜索是否有凭据，不论模型路由：在 `deepseek-account` 路由上账号登录凭据已为搜索端点配置（这要求该端点位于该路由基础地址的 origin 之下），或者设置了字面 `apiKey`，或 `ctx.credentials.describe` 报告 `apiKeyEnv` 引用已配置（没有该服务时，进程环境中必须存在该变量）。它按搜索解析凭据的顺序检查；路由设置无法解析，或读取账号凭据或凭据存储失败时回答 false，因为搜索会在那里失败，而不会尝试下一种凭据。本提供方是选中的搜索提供方时，[`dsh-tool-web`](../tool-web/README.zh.md#search-readiness) 会从它回答 false 的每个请求中撤下 `web_search` 及其提示词说明。这里只检查凭据是否存在：错误的密钥，或不提供原生 `web_search_20250305` 服务器工具的端点，都视为就绪并使每次调用失败。仍然到达的调用会在运行时解析凭据。
+提供方的 `ready()` 回答模型请求能否解析配置的密钥。字面密钥视为已配置；否则 `ctx.credentials.describe` 检查 `apiKeyEnv`，没有该服务时则从进程环境解析。凭据存储读取失败时回答 false。本提供方是选中的搜索提供方时，[`dsh-tool-web`](../tool-web/README.zh.md#search-readiness) 会从它回答 false 的每个请求中撤下 `web_search` 及其提示词说明。这里只检查密钥是否存在：错误的密钥或不提供原生 `web_search_20250305` 服务器工具的端点都视为就绪，并在发送时失败。仍然到达的调用会在运行时解析密钥。
 
 引用密钥由 `ctx.deepseekAuth` 通过 [`dsh-credentials`](../../credentials/credentials/README.zh.md) 的凭据引用函数读取，接受与模型请求相同的首尾空白规范化和格式校验。引用密钥格式错误会在发送请求前失败；就绪判断仍只检查是否存在。
 
@@ -92,7 +92,7 @@ kind: "package-reference"
 本提供方建立在两项承诺之上：
 
 - **只取结构化块。** DeepSeek 在服务端执行搜索并返回结构化的 `web_search_tool_result` 块；提供方解析这些块，绝不从模型文本中抓取 URL。严格模式下，没有此类块的响应会抛出 `WEB_PROVIDER_ERROR`，而非降级。
-- **会话凭据，逐次解析。** 提供方不新增密钥：发起会话位于账号路由且该路由的部署与搜索端点同源时，搜索使用账号登录凭据，其余搜索复用 `DEEPSEEK_API_KEY` 引用。辅助请求端点通过 `$DEEPSEEK_SEARCH_BASE_URL` 保持独立。已挂载的凭据服务具有权威性；没有该服务时回退到启动进程的环境。按次解析意味着在 Web 的 Models 页中存储或轮换的密钥，或一次账号登录，无需重启即可用于下一次搜索。
+- **API 密钥，逐次解析。** 提供方不新增密钥：每次搜索都从 `ctx.credentials` 解析字面密钥或 `apiKeyEnv` 引用；没有凭据服务时从启动环境解析。辅助请求端点通过 `$DEEPSEEK_SEARCH_BASE_URL` 保持独立。按次解析意味着存储或轮换密钥后无需重启即可用于下一次搜索。
 
 ### 源码地图
 
@@ -104,9 +104,9 @@ kind: "package-reference"
 
 ### 请求流程
 
-每次搜索先把当前 Config 段投影为提供方选项——端点、模型、密钥引用、上限——然后向 [`ctx.deepseekAuth`](../../account/deepseek-auth/README.zh.md) 索取搜索端点的凭据：账号路由上的会话取账号登录凭据，否则取经由 `ctx.credentials`（或环境）读取的引用密钥，追加仅用于日志的会话事件，并以原生 `web_search` 服务器工具分发 Messages 请求。响应中的 `web_search_tool_result` 块变为 `sources[]`，各带其条目自带的 snippet；文本块中的 `cited_text` 条目按 URL 关联，作为没有 snippet 的条目的 snippet；结果按 URL 去重；服务在返回路径上强制执行请求的来源上限。
+每次搜索捕获当前 Config 值——端点、模型、密钥引用、上限——通过 [`ctx.deepseekAuth`](../../account/deepseek-auth/README.zh.md) 解析 API 密钥，追加仅用于日志的会话事件，并以原生 `web_search` 服务器工具分发 Messages 请求。响应中的 `web_search_tool_result` 块变为 `sources[]`，各带其条目自带的 snippet；文本块中的 `cited_text` 条目按 URL 关联，作为没有 snippet 的条目的 snippet；结果按 URL 去重；服务在返回路径上强制执行请求的来源上限。
 
-就绪判断捕获相同的选项，但不读取 API 密钥的值：它依次询问 `ctx.deepseekAuth` 为这次搜索返回的每个候选其凭据是否已配置，在账号路由上的会话里先是面向搜索端点的账号登录凭据，然后经由 `ctx.credentials.describe()`（或环境）询问密钥引用。字面密钥总是算作已配置。
+就绪判断捕获相同的选项，但不读取密钥的值。字面密钥视为已配置；否则通过 `ctx.credentials.describe()` 检查引用，没有凭据服务时则检查环境变量。
 
 </details>
 
@@ -148,7 +148,7 @@ kind: "package-reference"
 
 #### 模型看到的内容
 
-通过 `dsh-tool-web`，会话模型会看到结构化搜索块中去重后的 URL、标题、日期与 snippet；提供方文本不会作为答案受到信任。该提供方的具体失败消息包括带有处理指引的凭据缺失消息（其中也提到 DeepSeek 账号登录）、`DeepSeek search credential resolution failed: <error>` 和 `DeepSeek search aborted`。账号鉴权的搜索收到 HTTP 401 时，会追加引导用户重新登录 DeepSeek 的指引。被账号退登结束的搜索报告 `The DeepSeek account signed out before this web search finished. Guide the user to sign in to DeepSeek again; the search endpoint does not need changing.` 其他请求、HTTP、原生搜索和响应正文失败会追加已解析端点及前述条件式配置指引。错误包装属于消费方。
+通过 `dsh-tool-web`，会话模型会看到结构化搜索块中去重后的 URL、标题、日期与 snippet；提供方文本不会作为答案受到信任。密钥缺失消息会指出 `apiKeyEnv` 引用和密钥配置方式；其他请求、HTTP、原生搜索和响应正文失败会追加已解析端点及端点配置指引。错误包装属于消费方。
 
 #### Token 影响
 

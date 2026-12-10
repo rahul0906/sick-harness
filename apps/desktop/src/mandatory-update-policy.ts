@@ -1,8 +1,7 @@
 /** Mandatory-update policy, independent of local business traffic and updater artifacts. */
 
 import { valid } from 'semver'
-import type { AccountClientMetadata } from '@deepseek-ai/dsh-deepseek-account'
-import { platformClientHeaders } from '@deepseek-ai/dsh-deepseek-account/client-metadata'
+import type { DesktopClientMetadata } from './client-metadata.ts'
 
 /** Installed release identity; no field is supplied by a renderer. */
 export interface DesktopPolicyIdentity {
@@ -150,17 +149,25 @@ export class DesktopMandatoryUpdatePolicy {
     private readonly identity: DesktopPolicyIdentity,
     private readonly publish: (state: DesktopPolicyState) => void,
     private readonly request: typeof fetch = fetch,
-    private readonly client: () => AccountClientMetadata,
+    private readonly client: () => DesktopClientMetadata,
     private readonly random: () => number = Math.random,
   ) {
     if (valid(this.client().version) === null || valid(identity.bundledDshVersion) === null
       || (identity.platform === 'win32' && identity.arch !== 'x64')) throw new Error('desktop policy: invalid installed client identity')
   }
 
-  /** Platform headers for one check; the calling UI's language and UTC offset are read now. */
+  /** Desktop identity headers for one check; the current language and UTC offset are read now. */
   private requestHeaders(channel: DesktopPolicyIdentity['channel']): Record<string, string> {
+    const client = this.client()
+    const language = client.locale.toLowerCase().split('-')[0] ?? 'en'
+    const region = ({ en: 'US', zh: 'CN', ja: 'JP', es: 'ES', fr: 'FR', de: 'DE', ru: 'RU', pt: 'BR' } as const)
+      [language as 'en' | 'zh' | 'ja' | 'es' | 'fr' | 'de' | 'ru' | 'pt'] ?? 'US'
     return {
-      ...platformClientHeaders(this.identity.platform, this.client()),
+      'x-client-platform': this.identity.platform === 'win32' ? 'desktop-win' : 'desktop-mac',
+      'x-client-version': client.version,
+      'x-client-locale': `${language}_${region}`,
+      'x-client-timezone-offset': String(client.timezoneOffsetSeconds),
+      'x-client-bundle-id': '',
       'x-client-arch': this.identity.arch, 'x-client-update-channel': channel,
       'x-client-bundled-dsh-version': this.identity.bundledDshVersion,
     }

@@ -1,5 +1,11 @@
-/** Desktop client identity for one Platform account call. */
-import type { AccountClientMetadata } from '@deepseek-ai/dsh-deepseek-account/types'
+/** Desktop client identity for one update-policy request. */
+
+/** Client build and locale fields sampled when the Desktop issues a request. */
+export interface DesktopClientMetadata {
+  readonly version: string
+  readonly locale: string
+  readonly timezoneOffsetSeconds: number
+}
 
 /**
  * Read the client build version inlined by the Desktop build.
@@ -9,21 +15,21 @@ import type { AccountClientMetadata } from '@deepseek-ai/dsh-deepseek-account/ty
 export function desktopClientVersion(): string {
   const version = process.env.DSH_CLIENT_VERSION
   if (version === undefined || version === '') {
-    throw new Error('desktop account: this application build carries no DSH_CLIENT_VERSION')
+    throw new Error('desktop: this application build carries no DSH_CLIENT_VERSION')
   }
   return version
 }
 
 /**
- * Sample the Desktop client identity for one Platform request.
+ * Sample the Desktop client identity for one request.
  * @param locale - current resolved Desktop language.
  * @returns this call's build version, the raw active language, and the UTC offset in whole seconds east.
  */
-export function desktopClientMetadata(locale: string): AccountClientMetadata {
+export function desktopClientMetadata(locale: string): DesktopClientMetadata {
   return {
     version: desktopClientVersion(),
     locale,
-    // Date.getTimezoneOffset reports minutes west of UTC; Platform wants seconds east.
+    // Date.getTimezoneOffset reports minutes west of UTC; update services expect seconds east.
     timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
   }
 }

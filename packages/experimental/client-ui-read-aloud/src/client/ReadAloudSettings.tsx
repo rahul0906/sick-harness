@@ -3,7 +3,7 @@
  * billed, which languages are read, and where the service is documented.
  */
 import { useCallback, useEffect, useId, useState } from 'react'
-import { Button, IconWarningOutlineRegular, Toast } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconWarningOutlineRegular, Toast } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { HostObservable, InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ReadAloudStatus } from '@deepseek-ai/dsh-read-aloud/types'
@@ -17,11 +17,7 @@ export interface ReadAloudSettingsInjected {
   hooks: {
     readAloudStatus: HostObservable<ReadAloudStatus>
     reader: HostObservable<ReaderState>
-    /** Whether the account sign-in service is present; the sign-in action is offered only while it is. */
-    accountSignIn: HostObservable<boolean>
   }
-  /** Open the DeepSeek account sign-in. */
-  signIn: () => void
   /**
    * Save the voice that later readings use.
    * @param voice - one of the voices the status lists.
@@ -47,7 +43,7 @@ export type ReadAloudSettingsProps = InjectFace<ReadAloudSettingsInjected> & Pro
 
 /** Display names of the voices this Client knows; another id is shown as written. */
 const VOICE_NAMES: ReadonlyMap<string, ReadAloudKey> = new Map<string, ReadAloudKey>([['stella', 'voice.stella'], ['tide', 'voice.tide']])
-/** Audition failures that a sign-in, another API key, or a restored balance resolves; any other is a service failure. */
+/** Audition failures that another API key or a restored balance resolves; any other is a service failure. */
 const CREDENTIAL: ReadonlySet<ReadingNotice> = new Set<ReadingNotice>(['sign-in-required', 'api-key-invalid', 'quota-exceeded'])
 /** A failure names what to check, so it stays longer than the default three seconds. */
 const HOLD_MS = 6000
@@ -77,12 +73,11 @@ function SampleNoticeToast({ notice, t, dismiss }: {
  * the billing and language notes with the guide link.
  */
 export function ReadAloudSettings(props: ReadAloudSettingsProps) {
-  const { useReadAloudStatus, useReader, useAccountSignIn, signIn, configure, toggleSample, stopSample, dismissSampleNotice, t } = props
+  const { useReadAloudStatus, useReader, configure, toggleSample, stopSample, dismissSampleNotice, t } = props
   const state = useReadAloudStatus(status => status.state)
   const synthesis = useReadAloudStatus(status => status.synthesis)
   const phase = useReader(reader => reader.sample?.phase)
   const notice = useReader(reader => reader.sampleNotice)
-  const canSignIn = useAccountSignIn(present => present)
   const [saving, setSaving] = useState(false)
   const [unsaved, setUnsaved] = useState(false)
   const field = useId()
@@ -110,7 +105,6 @@ export function ReadAloudSettings(props: ReadAloudSettingsProps) {
       {state === 'sign-in-required' && (
         <p className={css.status} role="status">
           <span>{t('settings.signInRequired')}</span>
-          {canSignIn && <Button size="sm" onClick={signIn}>{t('settings.signIn')}</Button>}
         </p>
       )}
       {state === 'unavailable' && <p className={css.status} role="status">{t('settings.unavailable')}</p>}

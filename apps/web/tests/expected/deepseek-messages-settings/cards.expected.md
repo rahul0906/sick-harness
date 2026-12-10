@@ -12,6 +12,9 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
+      - text: openai 未配置 API 密钥
+      - button "编辑 openai": 编辑
+    - listitem:
       - text: DeepSeek API deepseek-official
       - img "API 密钥已配置"
       - text: API 密钥

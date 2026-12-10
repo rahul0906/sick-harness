@@ -1,0 +1,5 @@
+- insert:
+    - id: web-deepseek-api
+      name: '../../../packages/web/web-deepseek-api/lib/index.js'
+    - id: web-search-deepseek
+      name: '../../../packages/web/web-search-deepseek/lib/index.js'

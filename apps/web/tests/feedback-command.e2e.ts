@@ -33,6 +33,9 @@ describe('web e2e: /feedback command acknowledgement', () => {
 
   beforeAll(async () => {
     scaffold = await launchWebScaffold({
+      extraOverlayPath: fileURLToPath(new URL('feedback.overlay.yml', import.meta.url)),
+      extraInstallAnchors: ['command-feedback', 'message-feedback'].map(name =>
+        fileURLToPath(new URL(`../../../packages/feedback/${name}/package.json`, import.meta.url))),
       compareReplaySession: true,
       ...(MODE === 'record' ? {} : { replayFixture: FIXTURE, paceMs: 5 }),
     })

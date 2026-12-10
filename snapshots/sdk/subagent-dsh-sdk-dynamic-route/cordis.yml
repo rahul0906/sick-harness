@@ -59,9 +59,6 @@
       config:
         maxTokensAsSuccess: true
 
-- id: session-log-deepseek
-  config:
-    enabled: false
 
 - insert:
     - id: await-external-subagents

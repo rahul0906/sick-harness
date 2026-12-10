@@ -1,6 +1,6 @@
 /**
  * Optional DeepSeek cloud synthesizer. Each text goes to `/v1/tools/tts`, authenticated through `ctx.deepseekAuth`
- * with the DeepSeek account sign-in first and the API key second, and comes back as streamed 24 kHz PCM. Activation
+ * with a DeepSeek API key, and comes back as streamed 24 kHz PCM. Activation
  * sends no text and contacts no service.
  * @module @deepseek-ai/dsh-text-to-speech-deepseek
  */
@@ -25,12 +25,8 @@ export const inject = ['textToSpeech', 'deepseekAuth']
 /** Path of the speech synthesis API under the origin of the chosen credential's deployment. */
 const TTS_PATH = '/v1/tools/tts'
 /** Credential kinds the speech synthesis API accepts. */
-const ACCEPTS: readonly DeepSeekAuthKind[] = ['account', 'api-key']
-/**
- * Order in which the kinds are tried: the account sign-in first, because its deployment is the official one unless a
- * deployment overrides it, while an API key often belongs to a custom endpoint.
- */
-const ORDER: readonly DeepSeekAuthKind[] = ['account', 'api-key']
+const ACCEPTS: readonly DeepSeekAuthKind[] = ['api-key']
+const ORDER: readonly DeepSeekAuthKind[] = ['api-key']
 /** The API bills and limits a request by 10,000 units where a Chinese character counts two, so 5,000 code units always fit. */
 const MAX_CHARACTERS = 5_000
 /** Sample rate of the API's `pcm` format. */
@@ -41,7 +37,7 @@ const IDLE = 'TTS_AUDIO_IDLE'
 const LOG_TAG = '[text-to-speech-deepseek]'
 
 /**
- * Register the cloud synthesizer and re-inspect its credentials whenever a credential or the account service changes.
+ * Register the cloud synthesizer and re-inspect its API key when credentials change.
  * @param ctx - Host registry owner with the synthesis and DeepSeek authentication services.
  * @param config - validated deployment configuration.
  */
@@ -52,7 +48,6 @@ export function apply(ctx: Context, config: Config): void {
   const refresh = (): void => { void availability.refresh() }
   ctx.on('credentials/record-updated', refresh)
   ctx.on('credentials/reference-updated', refresh)
-  ctx.on('internal/service', (service: string) => { if (service === 'deepseekAccount') refresh() })
   ctx.effect(() => ctx.textToSpeech.register({
     info: {
       id: options.providerId, name: 'DeepSeek', location: 'cloud',
@@ -97,7 +92,7 @@ async function authorize(ctx: Context, signal: AbortSignal): Promise<DeepSeekAut
     })
     if (authorization !== undefined) return authorization
   }
-  throw new SpeechSynthesisError('sign-in-required', 'Cloud synthesis requires a DeepSeek account sign-in or a DeepSeek API key')
+  throw new SpeechSynthesisError('sign-in-required', 'Cloud synthesis requires a DeepSeek API key')
 }
 
 /**
@@ -134,14 +129,14 @@ async function* synthesize(ctx: Context, options: ResolvedOptions, input: Synthe
 async function* request(ctx: Context, input: SynthesisInput, signal: AbortSignal): AsyncGenerator<Uint8Array> {
   const authorization = await authorize(ctx, signal)
   const live = authorization.revoked === undefined ? signal : AbortSignal.any([signal, authorization.revoked])
-  const signedOut = (error: unknown): never => {
+  const credentialWithdrawn = (error: unknown): never => {
     if (!signal.aborted && authorization.revoked?.aborted === true) {
-      throw new SpeechSynthesisError('sign-in-required', 'The DeepSeek account signed out during synthesis', { cause: error })
+      throw new SpeechSynthesisError('service-error', 'The DeepSeek API key was withdrawn during synthesis', { cause: error })
     }
     throw error
   }
   const { endpoint, headers } = authorization
-  const opened = await openSynthesis({ endpoint, headers, text: input.text, voice: input.voice }, live).catch(signedOut)
+  const opened = await openSynthesis({ endpoint, headers, text: input.text, voice: input.voice }, live).catch(credentialWithdrawn)
   const path = new URL(endpoint).pathname
   switch (opened.kind) {
     case 'audio': {
@@ -153,7 +148,7 @@ async function* request(ctx: Context, input: SynthesisInput, signal: AbortSignal
         }
       } catch (error) {
         if (signal.aborted) throw error
-        if (authorization.revoked?.aborted === true) signedOut(error)
+        if (authorization.revoked?.aborted === true) credentialWithdrawn(error)
         console.error(LOG_TAG, `${path} audio ended early after ${received} bytes: ${describeTransport(error)}`)
         throw new SpeechSynthesisError('service-error', `Cloud synthesis audio ended early after ${received} bytes`, { cause: error })
       }
@@ -162,12 +157,7 @@ async function* request(ctx: Context, input: SynthesisInput, signal: AbortSignal
     }
     case 'credentials-rejected':
       console.error(LOG_TAG, `${path} rejected the ${authorization.kind} credential: ${opened.diagnostic}`)
-      if (authorization.kind === 'api-key') {
-        throw new SpeechSynthesisError('api-key-invalid', `The DeepSeek API key was rejected (${opened.diagnostic})`)
-      }
-      // The account service contains its own storage failures, so the rejection below is always the reported failure.
-      await authorization.reject?.()
-      throw new SpeechSynthesisError('sign-in-required', `The DeepSeek account sign-in was rejected (${opened.diagnostic})`)
+      throw new SpeechSynthesisError('api-key-invalid', `The DeepSeek API key was rejected (${opened.diagnostic})`)
     case 'failed':
       console.error(LOG_TAG, `${path} failed (${opened.code}): ${opened.diagnostic}`)
       throw new SpeechSynthesisError(opened.code, `Cloud synthesis failed: ${opened.diagnostic}`)

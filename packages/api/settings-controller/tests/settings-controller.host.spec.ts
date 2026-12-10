@@ -22,13 +22,13 @@ describe('settings Remote', () => {
     expect(ctx.get('credentialsController')).toBeDefined()
   })
 
-  it('publishes the model catalog and login default without a Session controller', async () => {
+  it('publishes the model catalog and generic authorization without a Session controller', async () => {
     const { ctx } = await configurationFixture({ hmr: false })
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(SettingsController)
     const models = ctx.modelController
     expect(models.typertRemote.namespace).toBe('models')
-    expect(remoteMethods(models).map(method => method.method).sort()).toEqual(['catalog', 'initializeDefaultModel'])
+    expect(remoteMethods(models).map(method => method.method).sort()).toEqual(['authorizationFlows', 'authorize', 'catalog'])
     expect(await models.catalog()).toEqual({
       default: ctx.agentDefaultModel.currentSelection(), groups: [], failures: [], routableProviders: [],
     })

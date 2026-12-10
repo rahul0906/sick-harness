@@ -5,12 +5,9 @@
 /configure-models:
   en: b1631dcf25e805a1
   zh: 8ded02e2ae87f00b
-/configure-models/configure-deepseek:
-  en: 2dbcf2b118d86e56
-  zh: 5cdc728de0ff3e42
-/configure-models/add-a-third-party-provider:
-  en: 1043fe672fc51d1a
-  zh: fdf7974f32be6096
+/configure-models/configure-a-catalog-provider:
+  en: dba3f151470f714d
+  zh: 310ab48e523c6fa2
 /configure-models/add-a-custom-model-api:
   en: 1f55d7d94cbfbd80
   zh: 94e5a8bc7625d760
@@ -26,9 +23,6 @@
 /configure-models/advanced-configuration/image-input:
   en: ba16bcbc9cbeb53e
   zh: 4d7e45b740d17a7b
-/configure-models/advanced-configuration/deepseek-account-models:
-  en: fc09d02a89b211a7
-  zh: e0f23a8912a24178
 /configure-models/advanced-configuration/reasoning-effort:
   en: 0d95e8fd4b9f0120
   zh: 8ecbb81b4b91dca7

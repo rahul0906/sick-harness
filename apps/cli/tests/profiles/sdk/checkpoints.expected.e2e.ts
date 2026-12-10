@@ -21,14 +21,16 @@ describe.skipIf(!existsSync(dshBin))('sdk-minimal durability checkpoints', () =>
       request.on('end', () => {
         modelRequests += 1
         const events = [
-          { type: 'message_start', message: { id: 'checkpoint-response', model: 'deepseek-v4-flash', usage: { input_tokens: 3, output_tokens: 0 } } },
-          { type: 'content_block_start', index: 0, content_block: { type: 'text', text: 'OK' } },
-          { type: 'content_block_stop', index: 0 },
-          { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
-          { type: 'message_stop' },
+          { choices: [{ index: 0, delta: { role: 'assistant', content: 'OK' }, finish_reason: null }] },
+          { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 1 } },
         ]
         response.writeHead(200, { 'content-type': 'text/event-stream' })
-        response.end(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''))
+        for (const event of events) {
+          response.write(`data: ${JSON.stringify({
+            id: 'checkpoint-response', object: 'chat.completion.chunk', created: 1, model: 'checkpoint-model', ...event,
+          })}\n\n`)
+        }
+        response.end('data: [DONE]\n\n')
       })
     })
     onTestFinished(async () => {
@@ -47,14 +49,17 @@ describe.skipIf(!existsSync(dshBin))('sdk-minimal durability checkpoints', () =>
     if (address === null || typeof address === 'string') throw new Error('model server has no TCP address')
     const patch = join(root, 'checkpoint.patch.yml')
     await writeFile(patch, JSON.stringify([
-      { id: 'session-log-deepseek', config: { enabled: false } },
+      { id: 'llm-pi-ai', config: { providers: { 'checkpoint-test': {
+        api: 'openai-completions', apiKeyEnv: 'CHECKPOINT_KEY', baseURL: `http://127.0.0.1:${address.port}/v1`,
+        models: [{ id: 'checkpoint-model' }],
+      } } } },
       { insert: [{ id: 'checkpoint-failure', name: fixture }] },
       ...disabled ? [{ id: 'session-checkpoint-policy', disabled: true }] : [],
     ]))
     const harness = new DeepSeekHarness({
       dshBin, profile: 'sdk-minimal', dshHome: join(root, 'home'),
       cwd: root, processCwd: root, patches: [patch],
-      env: { ...process.env, DEEPSEEK_API_KEY: 'keyless-checkpoint-test', DEEPSEEK_BASE_URL: `http://127.0.0.1:${address.port}` },
+      provider: 'checkpoint-test', model: 'checkpoint-model', env: { ...process.env, CHECKPOINT_KEY: 'keyless-checkpoint-test' },
     })
     onTestFinished(async () => { await harness.close() })
     const result = await harness.run('Reply OK without calling tools.')

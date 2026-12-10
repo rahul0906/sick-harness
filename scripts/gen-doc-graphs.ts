@@ -108,14 +108,6 @@ const GROUP_ORDER = [
 
 const SERVICE_ROLES: ServiceRole[] = [
   {
-    key: 'remoteConfig',
-    pkg: 'remote-config',
-    title: 'Remote configuration',
-    mode: 'core',
-    consumers: [],
-    note: 'Retrieves and persists validated configuration by default on Desktop; consumers own the resulting product behavior.',
-  },
-  {
     key: 'remoteConnection',
     pkg: 'client-remote-connection',
     title: 'Remote browser login',
@@ -668,22 +660,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Configuration carries references to secrets; providers own the values. Consumers resolve per operation, so a rotated credential reaches the very next request; the settings controller exposes value-free views and write-only storage.',
   },
   {
-    key: 'deepseekAccount',
-    pkg: 'deepseek-account',
-    title: 'DeepSeek account',
-    mode: 'service',
-    implementations: [],
-    consumers: ['deepseek-auth', 'llm-deepseek-account'],
-    note: 'The Host owns browser authorization and local credentials and releases per-request credentials to DeepSeek request authentication; the account model route registers its running-task report, and UI consumers receive state without tokens.',
-  },
-  {
     key: 'deepseekAuth',
     pkg: 'deepseek-auth',
     title: 'DeepSeek request authentication',
     mode: 'service',
     implementations: [],
-    consumers: ['llm-deepseek-account', 'llm-deepseek-api-key', 'web-deepseek-api', 'web-search-deepseek'],
-    note: 'Every DeepSeek API consumer names the credential kinds its API accepts; the service orders the API key and the account sign-in by billing, binds each to its deployment, and releases request headers.',
+    consumers: ['llm-deepseek-api-key', 'web-deepseek-api', 'web-search-deepseek'],
+    note: 'Resolves configured API keys for DeepSeek request destinations and supplies per-request headers.',
   },
   {
     key: 'authorization',
@@ -695,26 +678,12 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Flows are registered by the plugin that knows how to obtain one credential and keyed by the record they write; the seam owns the conversation and the one-attempt-per-key lifecycle, never the protocol.',
   },
   {
-    key: 'productAnalytics',
-    pkg: 'client-product-analytics',
-    title: 'Desktop interaction collection',
-    mode: 'service',
-    note: 'Accepts selected Desktop events, enriches available login identity, and observes live compaction under the live Host collection policy.',
-  },
-  {
     key: 'otel',
     pkg: 'otel',
     title: 'Shared OTel reporting channels',
     mode: 'service',
-    consumers: ['host-product-telemetry-otel', 'session-telemetry-otel'],
-    note: 'Product analytics and Session feedback adapters create independent reporting channels through one injected service.',
-  },
-  {
-    key: 'productTelemetry',
-    pkg: 'host-product-telemetry-otel',
-    title: 'Product usage event sender',
-    mode: 'service',
-    note: 'Exports explicitly submitted analytics events through OTLP/HTTP; mounting alone collects nothing.',
+    consumers: ['session-telemetry-otel'],
+    note: 'Provides reporting channels for deployments that opt into an OpenTelemetry exporter.',
   },
 
   {

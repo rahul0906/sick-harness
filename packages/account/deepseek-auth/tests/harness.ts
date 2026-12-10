@@ -1,7 +1,6 @@
 /** A context with the DeepSeek authentication service over stand-in credential planes. */
 import { Context } from '@deepseek-ai/cordis'
 import DeepSeekAuth, { type DeepSeekAuthCandidate, type DeepSeekAuthRequest, type DeepSeekAuthUnresolved } from '@deepseek-ai/dsh-deepseek-auth'
-import type { DeepSeekAccount } from '@deepseek-ai/dsh-deepseek-account'
 import { DSH_LAUNCH_ENVIRONMENT_KEY, createLaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 
 /** Credential planes of one test context. */
@@ -10,8 +9,6 @@ export interface Planes {
   environment?: Record<string, string>
   /** Values of the mounted credentials service by reference; omitted mounts no service. */
   stored?: Record<string, string>
-  /** Account service stand-in. */
-  account?: DeepSeekAccount
 }
 
 const mounted: Context[] = []
@@ -37,14 +34,13 @@ export async function mount(planes: Planes = {}): Promise<Context> {
       describe: (ref: string) => Promise.resolve({ configured: (stored[ref]?.length ?? 0) > 0 }),
     } as never)
   }
-  if (planes.account !== undefined) ctx.provide('deepseekAccount', planes.account)
   await ctx.plugin(DeepSeekAuth)
   return ctx
 }
 
-/** A request to the Search API accepting both kinds, with overrides. */
+/** An API-key request to the Search API, with overrides. */
 export function request(overrides: Partial<DeepSeekAuthRequest> = {}): DeepSeekAuthRequest {
-  return { consumer: 'web-test', accepts: ['account', 'api-key'], destination: { path: '/v1/tools/search' }, ...overrides }
+  return { consumer: 'web-test', accepts: ['api-key'], destination: { path: '/v1/tools/search' }, ...overrides }
 }
 
 /** Each entry as `kind endpoint`, or `kind !unresolved` for an unresolved kind. */

@@ -1,2 +1,2 @@
-/** Stylesheets bundled by the standalone Welcome renderer. */
+/** Stylesheets bundled by the standalone Desktop renderer. */
 declare module '*.css'

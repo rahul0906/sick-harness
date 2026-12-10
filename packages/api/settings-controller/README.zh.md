@@ -29,6 +29,7 @@ kind: "package-reference"
 
 `models.catalog()` 返回可用的提供方和模型、默认选择、推理强度以及各提供方的独立失败。`models.initializeDefaultModel()` 在账号登录后、其他提供方均未配置 API key 时，将第一个可用账号模型保存为默认模型，已保存的默认模型若是账号目录仍列出的模型，则连同其推理强度一并保留；凭据检查使用已配置的引用，不依赖模型是否可用。提供方没有可用模型时，初始化以 `models/provider-models-unavailable` 拒绝；缺少 settings 或凭据服务时，以 `models/provider-credentials-unavailable` 拒绝。
 
+
 `models.authorizationFlows()` 列出已注册的 `llm-pi-ai/` 登录 flow、其方法和进行中状态，以及对应凭据记录是否已存储；结果不含凭据值。`models.authorize(key, method)` 通过双向 stream 启动一个 flow：Host 发送通知、提示、提示撤回事件和终态，浏览器携提示 id 返回答案或拒绝。提示撤回事件表示 provider 不再需要该问题，例如浏览器回调完成后；它不代表登录结果。key 和 method 必须对应已注册 flow，stream 只服务发起它的调用方；关闭或取消 stream 会撤回尝试。两个方法都仅限 Host 所有者使用，且每个 provider key 同时只允许一个尝试。
 
 `settings.describe()` 返回部署信息，以及在 `redactSecrets: true` 下读取的所有 namespace。`settings.update`、`settings.replace` 与 `settings.mutate` 暴露 settings 服务的三种写入操作，并返回该 namespace 的新脱敏视图；陈旧写入使用 `settings-conflict`，其他提供方拒绝使用 `settings-rejected`。

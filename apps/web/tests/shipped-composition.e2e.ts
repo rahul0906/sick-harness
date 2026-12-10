@@ -36,6 +36,7 @@ const FILE_REFERENCE_PROMPT = fileURLToPath(new URL(
 ))
 const BASE_PATCH_PATH = join(REPO_ROOT, 'packages/bundle/base/cordis.patch.yml')
 const HEADLESS_PATCH_PATH = join(REPO_ROOT, 'packages/bundle/headless/cordis.patch.yml')
+const WEB_PATCH_PATH = join(REPO_ROOT, 'packages/bundle/web-app/cordis.patch.yml')
 const AUTO_PROVIDER = 'shipped-auto-review-test'
 const AUTO_MODEL = 'same-route'
 const AUTO_CALL_ID = brandString<ToolCallId>('shipped-auto-review-denied-delete')
@@ -502,6 +503,7 @@ const EXPECTED_TOOLS = [
   'update_goal',
   'wait_agent',
   'web_fetch',
+  'web_search',
   'workflow',
   'write',
 ]
@@ -528,7 +530,7 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   scaffold = await launchWebScaffold({ deepSeekMissingCredential: true })
   const ctx = scaffold.ctx
   expect(ctx.llm.listProviders().some(provider => provider.id === 'deepseek-messages')).toBe(false)
-  expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'deepseek-official', model: 'deepseek-flash' })
+  expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'openai', model: 'gpt-4.1' })
   const index = await scaffold.hostFetch('/', {
     headers: { 'accept-encoding': 'gzip' },
   })
@@ -537,34 +539,6 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   expect(index.headers.get('content-encoding')).toBe('gzip')
   expect(index.headers.get('vary')).toContain('Accept-Encoding')
   await index.body?.cancel()
-  expect(ctx.llm.providerRetryPolicy('deepseek-official')).toMatchInlineSnapshot(`
-    {
-      "initialDelayMs": 500,
-      "jitterRatio": 0.1,
-      "maxDelayMs": 10000,
-      "maxRetries": 5,
-      "mode": "normal",
-      "retryableCodes": [
-        "EMPTY_RESPONSE",
-        "INVALID_TOOL_ARGUMENTS",
-        "RATE_LIMIT",
-        "SERVER",
-        "TIMEOUT",
-        "TRANSPORT",
-      ],
-    }
-  `)
-  await ctx.settings.update('llm-deepseek', {
-    retryPolicy: { mode: 'always', maxRetries: 5 },
-  })
-  expect(ctx.llm.providerRetryPolicy('deepseek-official')).toMatchInlineSnapshot(`
-    {
-      "initialDelayMs": 500,
-      "jitterRatio": 0.1,
-      "maxDelayMs": 10000,
-      "mode": "always",
-    }
-  `)
   await ctx.settings.update('llm-pi-ai', {
     providers: {
       openai: {},
@@ -637,23 +611,23 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
     loadOverlayPatches('shipped headless composition', HEADLESS_PATCH_PATH),
   ])
   expect(headlessRows.some(row => row.id === 'auto-review')).toBe(false)
-
-  const commandHandle = await scaffold.ctx.agents.create({
-    sessionId: brandString<SessionId>('shipped-command-catalog'),
-    meta: { cwd: scaffold.workspaceCwd },
-    agentOptions: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
-  })
-  try {
-    expect(scaffold.ctx.commands.list(commandHandle.agent)).toContainEqual({
-      definitionId: '@deepseek-ai/dsh-command-feedback',
-      name: 'feedback',
-      description: 'Record feedback about this session',
-      input: { hint: '<text>' },
-    })
-  } finally {
-    await commandHandle.dispose()
-  }
 }, 120_000)
+
+it('ships Web and headless compositions without DeepSeek product integrations', () => {
+  const base = loadOverlayPatches('shipped composition', BASE_PATCH_PATH)
+  const removedRows = new Set([
+    'deepseek-account', 'llm-deepseek-account', 'ui-settings-account', 'ui-account-notifications',
+    'desktop-product-telemetry', 'product-analytics', 'session-telemetry-otel',
+    'session-log-deepseek', 'ui-settings-session-log', 'plugin-package-inventory-deepseek',
+    'command-feedback', 'message-feedback', 'ui-message-feedback',
+  ])
+  for (const patch of [WEB_PATCH_PATH, HEADLESS_PATCH_PATH]) {
+    const rows = composeEntries([base, loadOverlayPatches('shipped composition', patch)])
+    expect(rows.filter(row => removedRows.has(row.id)).map(row => row.id)).toEqual([])
+    expect(rows.some(row => row.id === 'session-persistence-jsonl')).toBe(true)
+    expect(rows.some(row => row.id === 'llm-pi-ai')).toBe(true)
+  }
+})
 
 it('ships PTC with run_code but without the general workflow SDK binding', async () => {
   scaffold = await launchWebScaffold({ deepSeekMissingCredential: true })

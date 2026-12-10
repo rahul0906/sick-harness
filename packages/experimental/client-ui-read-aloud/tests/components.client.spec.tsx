@@ -111,20 +111,19 @@ it('has a sentence for every notice kind and ends the Session reading when it le
   expect(b.leave).toHaveBeenCalledOnce()
 })
 
-function settings(initial: ReadAloudStatus, account = true) {
+function settings(initial: ReadAloudStatus) {
   const status = createSnapshotStore<ReadAloudStatus>(initial, { flush: 'sync' })
   const reader = createSnapshotStore<ReaderState>(IDLE, { flush: 'sync' })
-  const signIn = vi.fn(), toggleSample = vi.fn(), stopSample = vi.fn(), dismissSampleNotice = vi.fn()
+  const toggleSample = vi.fn(), stopSample = vi.fn(), dismissSampleNotice = vi.fn()
   let settle = Promise.withResolvers<undefined>()
   const configure = vi.fn(() => { settle = Promise.withResolvers<undefined>(); return settle.promise.then(() => {}) })
   const props: ReadAloudSettingsProps = {
-    signIn, configure, toggleSample, stopSample, dismissSampleNotice, t: makeTranslate(zh),
+    configure, toggleSample, stopSample, dismissSampleNotice, t: makeTranslate(zh),
     useReadAloudStatus: bindSnapshotSelector(status), useReader: bindSnapshotSelector(reader),
-    useAccountSignIn: bindSnapshotSelector(createSnapshotStore(account, { flush: 'sync' })),
   }
   const view = render(<ReadAloudSettings {...props} />)
   return {
-    signIn, configure, toggleSample, stopSample, dismissSampleNotice, view,
+    configure, toggleSample, stopSample, dismissSampleNotice, view,
     report: (next: ReadAloudStatus) => { act(() => { status.set(next) }) },
     read: (next: ReaderState) => { act(() => { reader.set(next) }) },
     saved: async () => { await act(async () => { settle.resolve(undefined); await settle.promise }) },
@@ -142,17 +141,12 @@ it('states the billing and the supported languages and links the speech synthesi
   expect(screen.queryByRole('status')).toBeNull()
 })
 
-it('explains a hidden control and offers sign-in only while the account entry exists', () => {
-  const signedOut = settings({ state: 'sign-in-required', synthesis: SYNTHESIS })
+it('explains a hidden control when API credentials are missing', () => {
+  settings({ state: 'sign-in-required', synthesis: SYNTHESIS })
   expect(screen.getByRole('status').textContent).toContain(zh['settings.signInRequired'])
-  fireEvent.click(screen.getByRole('button', { name: '登录 DeepSeek' }))
-  expect(signedOut.signIn).toHaveBeenCalledOnce()
   // The voice can be chosen before a credential exists; hearing it cannot.
   expect(screen.getByRole<HTMLSelectElement>('combobox', { name: '音色' }).disabled).toBe(false)
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '试听' }).disabled).toBe(true)
-  cleanup()
-  settings({ state: 'sign-in-required', synthesis: SYNTHESIS }, false)
-  expect(screen.queryByRole('button', { name: '登录 DeepSeek' })).toBeNull()
   cleanup()
   settings({ state: 'unavailable' })
   expect(screen.getByRole('status').textContent).toBe(zh['settings.unavailable'])

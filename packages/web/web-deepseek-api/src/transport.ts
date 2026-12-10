@@ -4,7 +4,7 @@
  * ([rationale](../../../../.agents/notes/implemented/feature/2026-10-15-deepseek-search-fetch-api.md)).
  * @module @deepseek-ai/dsh-web-deepseek-api/transport
  */
-import type { DeepSeekAuthCandidate, DeepSeekAuthKind, DeepSeekAuthorization } from '@deepseek-ai/dsh-deepseek-auth'
+import type { DeepSeekAuthCandidate, DeepSeekAuthorization } from '@deepseek-ai/dsh-deepseek-auth'
 import { WebError } from '@deepseek-ai/dsh-web'
 
 const USER_AGENT = 'deepseek-harness/0.0.1'
@@ -133,7 +133,7 @@ export async function dispatchDeepSeekWeb<T>(
    */
   const interrupted = (error: unknown): WebError | undefined => {
     if (signal?.aborted === true) return searchAborted(signal, error)
-    if (auth.revoked?.aborted === true) return credentialWithdrawnError(auth.kind, error)
+    if (auth.revoked?.aborted === true) return credentialWithdrawnError(error)
     return isAbortError(error) ? searchAborted(signal, error) : undefined
   }
   try {
@@ -184,9 +184,6 @@ export async function dispatchDeepSeekWeb<T>(
       // invalidates the credential the status rejected.
       try { await auth.reject?.() }
       catch (_invalidationFailed) { /* The HTTP rejection stays the reported failure when the invalidation itself fails. */ }
-      // The account service released its credential only for its inference origin, so the endpoint is not what the
-      // user must change.
-      if (auth.kind === 'account') throw aborted ?? accountRejectedError(message)
     }
     if (aborted !== undefined) throw aborted
     throw searchEndpointError(guidance, endpoint, message)
@@ -221,28 +218,15 @@ function requestSignal(signal: AbortSignal | undefined, revoked: AbortSignal | u
 /**
  * Report a request that ended because the owner withdrew the credential it carried. The caller did not cancel, so the
  * failure is the provider's.
- * @param kind - kind of the withdrawn credential.
  * @param cause - what the interrupted fetch or body read threw.
- * @returns the provider failure, with sign-in guidance for an account credential.
+ * @returns a provider failure naming the credential that ended.
  */
-function credentialWithdrawnError(kind: DeepSeekAuthKind, cause: unknown): WebError {
+function credentialWithdrawnError(cause: unknown): WebError {
   return new WebError(
-    kind === 'account'
-      ? 'The DeepSeek account signed out before this web request finished. Guide the user to sign in to DeepSeek again;'
-        + ' the endpoint does not need changing.'
-      : 'The credential this web request carried was withdrawn before the request finished. Guide the user to check that'
-        + ' credential on the Models page.',
+    'The credential this web request carried was withdrawn before the request finished. Guide the user to check'
+    + ' that credential on the Models page.',
     'WEB_PROVIDER_ERROR',
     { cause },
-  )
-}
-
-/** Replace endpoint guidance with sign-in guidance when DeepSeek rejects the account token. */
-function accountRejectedError(message: string): WebError {
-  return new WebError(
-    `${message}\n\nDeepSeek rejected the account sign-in used for this web request. `
-    + 'Guide the user to sign in to DeepSeek again; the endpoint does not need changing.',
-    'WEB_PROVIDER_ERROR',
   )
 }
 

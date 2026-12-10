@@ -278,7 +278,7 @@ export class HarnessSdkJsonRpcServer {
   }
 
   /**
-   * Validate and configure the SDK route, mounting the DeepSeek fallback only when unowned, then hold the answer for
+   * Validate and configure the SDK route, mounting the optional DeepSeek API-key adapter only when unowned, then hold the answer for
    * startup work for at most the configured `startupWaitMs`.
    * @param params - SDK handshake parameters.
    * @returns server identity for the handshake.
@@ -303,7 +303,7 @@ export class HarnessSdkJsonRpcServer {
       : brandString<ReasoningEffortId>(params.reasoningEffort)
     if (!this.hasAdapterFor(provider)) {
       if (provider !== 'deepseek-official') throw new Error(`no adapter registered for provider "${provider}"`)
-      // The route requires the DeepSeek authentication service; a composition without one gets it with the fallback route.
+      // The optional API-key route needs its authentication service; a custom composition without one gets it with the route.
       if (this.ctx.get('deepseekAuth') === undefined) this.authFiber = await this.ctx.plugin(DeepSeekAuth)
       try {
         this.llmFiber = await this.ctx.plugin(LlmDeepSeek)

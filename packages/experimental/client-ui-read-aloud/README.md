@@ -27,7 +27,7 @@ This Client plugin adds a Read aloud control to the action row under each finali
 
 The [read-aloud bundle](../read-aloud-bundle/README.md) enables this row. The control shows a speaker while idle, four pulsing bars from the click until sound and while playback waits for audio, and a moving waveform in the business color while the reply is read. Its tooltip is Read aloud, or Stop reading during a reading, and a second click stops. Starting another reply stops the one in progress.
 
-The control appears only while the Host reports synthesis `ready` and the current Peer may call `readAloud/synthesize`; without a DeepSeek account sign-in or API key it is absent. It stays for the message being read, so a reading can always be stopped. A row that is otherwise shown on hover or focus stays visible while its reply is read.
+The control appears only while the Host reports synthesis `ready` and the current Peer may call `readAloud/synthesize`; without a configured DeepSeek API key it is absent. It stays for the message being read, so a reading can always be stopped. A row that is otherwise shown on hover or focus stays visible while its reply is read.
 
 A failure ends the reading after the audio already received has played, and a toast over the composer names the cause. After a failure that may pass (a busy or unreachable service, a timeout, an interrupted reply), the next click on the same reply continues at the failed segment. Leaving the Session stops its reading and discards its notice.
 

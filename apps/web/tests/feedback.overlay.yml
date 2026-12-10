@@ -1,0 +1,7 @@
+- insert:
+    - id: command-feedback
+      name: '@deepseek-ai/dsh-command-feedback'
+    - id: message-feedback
+      name: '@deepseek-ai/dsh-message-feedback'
+      config:
+        maxNoteBytes: 8192

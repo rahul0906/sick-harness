@@ -606,6 +606,8 @@ const workspaceSetups: Record<string, (cwd: string) => Promise<void>> = {
 }
 
 async function collectScenarios(): Promise<HeadlessScenario[]> {
+  // Historical account-backed billing fixtures stay in the corpus but their sign-in flow is retired.
+  const retiredScenarios = new Set(['web-search-account-billing', 'web-search-api-key-billing'])
   const scenarios: HeadlessScenario[] = []
   for (const entry of await readdir(snapshotsRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
@@ -613,7 +615,7 @@ async function collectScenarios(): Promise<HeadlessScenario[]> {
     const manifestPath = join(dir, 'snapshot.yml')
     if (!existsSync(manifestPath)) continue
     const manifest = parseSnapshotManifest(await readFile(manifestPath, 'utf8'), manifestPath)
-    if (manifest.profile !== 'headless' || manifest.composition === undefined) continue
+    if (manifest.profile !== 'headless' || manifest.composition === undefined || retiredScenarios.has(entry.name)) continue
     if (manifest.recording === undefined || manifest.header === undefined) {
       throw new Error(`${entry.name}: a headless corpus manifest needs recording and header metadata`)
     }

@@ -5,6 +5,10 @@
   disabled: true
 
 - insert:
+    - id: snapshot-session-log
+      name: '../../../packages/session/session-log-deepseek/lib/index.js'
+      config:
+        enabled: true
     - id: llm-replay
       name: '@deepseek-ai/dsh-llm-replay'
       config:

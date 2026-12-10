@@ -50,7 +50,6 @@ async function fixture(options: { failChoices?: boolean } = {}) {
       ok: true, value: { default: { provider: 'p', model: 'm' }, routableProviders: ['p'], failures: [],
         groups: [{ id: 'p', name: 'Provider', models: [{ id: 'm', name: 'Model', description: 'x' }] }] },
     },
-    initializeDefaultModel: async () => ({ ok: true, value: undefined }),
     authorizationFlows: async () => ({ ok: true, value: [] }),
     authorize: () => { throw new Error('Provider authorization is not used by this test') },
   } satisfies Context['remote']['models'])

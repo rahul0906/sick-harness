@@ -350,8 +350,11 @@ async function collectCorpus(): Promise<CorpusScenario[]> {
 
 const corpus = await collectCorpus()
 const scenarioByKey = new Map(corpus.map(scenario => [scenario.key, scenario]))
+// Keep the signed-out Session generations as historical data without replaying the retired account provider flow.
+const retiredSdkScenarios = new Set(['account-provider-signout'])
 const sdkScenarios = corpus
-  .filter(scenario => scenario.manifest.profile === 'sdk' || scenario.manifest.profile === 'sdk-minimal')
+  .filter(scenario => (scenario.manifest.profile === 'sdk' || scenario.manifest.profile === 'sdk-minimal')
+    && !retiredSdkScenarios.has(scenario.name))
   .sort((left, right) => left.name.localeCompare(right.name))
 const compositionOwners = new Map<string, CorpusScenario>()
 const headerPins = new Map<string, CorpusScenario>()
@@ -769,7 +772,6 @@ const legacySdkCompositions = new Set([
   'dynamic-tool-updates',
   'image',
   'ptc',
-  'sdk-account-provider-signout',
   'sdk-default',
   'sdk-dsh-sdk-diagnostic',
   'sdk-dsh-sdk-dynamic-route',

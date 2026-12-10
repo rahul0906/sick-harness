@@ -235,15 +235,12 @@ describe('DeepSeek web credential availability and readiness', () => {
 })
 
 describe('DeepSeek web account authentication', () => {
-  it('replaces endpoint guidance with sign-in guidance when DeepSeek rejects the account token', async () => {
+  it('keeps endpoint guidance when DeepSeek rejects a token', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: { message: 'invalid token' } }, { status: 401 })))
     const error = await rejectedWebError(search([accountSource(async () => 'account-token')]))
-    expect(error).toMatchObject({
-      code: 'WEB_PROVIDER_ERROR',
-      message: 'DeepSeek API error (HTTP 401): invalid token\n\n'
-        + 'DeepSeek rejected the account sign-in used for this web request. '
-        + 'Guide the user to sign in to DeepSeek again; the endpoint does not need changing.',
-    })
+    expect(error.code).toBe('WEB_PROVIDER_ERROR')
+    expect(error.message).toContain('DeepSeek API error (HTTP 401): invalid token')
+    expect(error.message).toContain('If that endpoint is not intended')
   })
 
   it.each([false, true])('invalidates the sent account token on 401 and preserves the HTTP error whether or not removal fails: %s', async (fails) => {
@@ -397,8 +394,6 @@ describe('DeepSeek web account authentication', () => {
 })
 
 describe('DeepSeek web credential withdrawal', () => {
-  const ACCOUNT_SIGNED_OUT = 'The DeepSeek account signed out before this web request finished. Guide the user to sign in to DeepSeek'
-    + ' again; the endpoint does not need changing.'
   const KEY_WITHDRAWN = 'The credential this web request carried was withdrawn before the request finished. Guide the user to check'
     + ' that credential on the Models page.'
 
@@ -415,10 +410,10 @@ describe('DeepSeek web credential withdrawal', () => {
     return sent.promise
   }
 
-  it.each<[string, (revoked: AbortSignal) => DeepSeekWebAuthSource, string]>([
-    ['an account sign-out', revoked => accountSource(async () => 'account-token', undefined, revoked), ACCOUNT_SIGNED_OUT],
-    ['the withdrawal of a key', revoked => keySource(undefined, revoked), KEY_WITHDRAWN],
-  ])('ends an open request at %s and reports the withdrawal instead of a cancellation', async (_label, source, message) => {
+  it.each<[string, (revoked: AbortSignal) => DeepSeekWebAuthSource]>([
+    ['token withdrawal', revoked => accountSource(async () => 'account-token', undefined, revoked)],
+    ['API key withdrawal', revoked => keySource(undefined, revoked)],
+  ])('ends an open request at %s and reports the withdrawal', async (_label, source) => {
     for (const signal of [undefined, new AbortController().signal]) {
       const withdrawn = new AbortController()
       const sent = holdRequests()
@@ -427,7 +422,7 @@ describe('DeepSeek web credential withdrawal', () => {
       expect(request.aborted).toBe(false)
       withdrawn.abort()
       const error = await pending
-      expect(error).toMatchObject({ code: 'WEB_PROVIDER_ERROR', message })
+      expect(error).toMatchObject({ code: 'WEB_PROVIDER_ERROR', message: KEY_WITHDRAWN })
       expect(error.cause).toBe(withdrawn.signal.reason)
       expect(request.aborted).toBe(true)
     }
@@ -442,7 +437,7 @@ describe('DeepSeek web credential withdrawal', () => {
     })
     vi.stubGlobal('fetch', vi.fn(async () => body))
     const error = await rejectedWebError(search([accountSource(async () => 'account-token', undefined, withdrawn.signal)]))
-    expect(error).toMatchObject({ code: 'WEB_PROVIDER_ERROR', message: ACCOUNT_SIGNED_OUT })
+    expect(error).toMatchObject({ code: 'WEB_PROVIDER_ERROR', message: KEY_WITHDRAWN })
   })
 
   it('reports the caller\'s cancellation when the caller and the withdrawal both ended the request', async () => {

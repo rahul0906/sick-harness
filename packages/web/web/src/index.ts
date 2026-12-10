@@ -54,9 +54,6 @@ interface Selection<P> {
   readonly preferredId?: string
 }
 
-/** Provider routes of the DeepSeek API-key and account models. */
-const DEEPSEEK_MODEL_ROUTES: ReadonlySet<string> = new Set(['deepseek-official', 'deepseek-account'])
-
 /**
  * Search provider preferred for a model request on a DeepSeek model route while none is configured: DeepSeek
  * Messages search, which DeepSeek serves without a per-search charge.
@@ -95,8 +92,8 @@ export interface WebRuntimeConfig {
  *   `WEB_PROVIDER_CONFIGURED_UNAVAILABLE`.
  * - No search id configured, and the provider assigned to the route of the model request
  *   the search serves is usable → that provider: `deepseek-official` (Messages search) on the
- *   `deepseek-official` and `deepseek-account` routes, `deepseek-search-api` on every other
- *   route and outside a model request.
+ *   `deepseek-official` model route and `deepseek-search-api` on every other route and
+ *   outside a model request.
  * - No id configured, exactly one registered usable provider → that provider.
  * - No id configured, multiple usable providers → `WEB_PROVIDER_AMBIGUOUS`.
  * - No id configured, no usable provider → `WEB_PROVIDER_UNAVAILABLE`.
@@ -228,7 +225,7 @@ export class WebRuntime extends TypertRemoteService {
    */
   private selectSearchProvider(llmProvider: string | undefined): WebSearchProvider {
     const configuredId = this.config.searchProvider.get() ?? this.searchProviderEnv
-    const preferredId = llmProvider !== undefined && DEEPSEEK_MODEL_ROUTES.has(llmProvider)
+    const preferredId = llmProvider === 'deepseek-official'
       ? DEEPSEEK_ROUTE_SEARCH_PROVIDER
       : OTHER_ROUTE_SEARCH_PROVIDER
     return resolveProvider({

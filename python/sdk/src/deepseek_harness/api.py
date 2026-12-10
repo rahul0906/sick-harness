@@ -15,14 +15,14 @@ class DeepSeekHarnessConfig:
     """Configuration for launching the local DeepSeek Harness SDK runtime.
 
     The runtime inherits the caller's environment by default, so existing
-    DEEPSEEK_API_KEY and DEEPSEEK_BASE_URL settings keep working. Use ``env`` to
+    OPENAI_API_KEY settings work with the bundled default profile. Use ``env`` to
     intentionally override or inject variables for a subprocess.
     These values are startup input, not a live Session state mirror; Session
     commands do not rewrite this object.
     """
 
-    provider: str = "deepseek-official"
-    model: str = "deepseek-v4-flash"
+    provider: str = "openai"
+    model: str = "gpt-4.1"
     reasoning_effort: str | None = None
     max_tokens: int | None = None
     cwd: str | None = None

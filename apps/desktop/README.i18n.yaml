@@ -15,26 +15,26 @@
   en: 127ea90553cb6af7
   zh: 7b1c5aec8558c684
 /sick-harness-desktop/application-overview:
-  en: 4fa7cc804af54bc0
-  zh: 354f1612416960a5
+  en: 3b91bc9ba51adba6
+  zh: a6396d48b331df40
 /sick-harness-desktop/terminal-command:
   en: 988bf8bb84cf7c9a
   zh: 28cefc949c7f52ce
 /sick-harness-desktop/closing-the-window-and-quitting:
-  en: e03b90c2bf059456
-  zh: a8e1a0a814497fd4
+  en: 3dca5047fc14b3df
+  zh: 810d99fd7a8d5888
 /sick-harness-desktop/key-technical-decisions:
   en: 19642526da04f108
   zh: 506ea427d46bb38f
 /sick-harness-desktop/key-technical-decisions/bundled-workspace-dependencies:
-  en: 2a78ce533d2a9a2b
-  zh: b8d94edf93bbd089
+  en: 58d190d3a04ca47e
+  zh: bc62766a26afebb5
 /sick-harness-desktop/bundled-command-runtime:
   en: 372297005b57a08b
   zh: 074a635ac17e4362
 /sick-harness-desktop/installation-ownership:
-  en: b9eff63ca25bb96d
-  zh: 50feb6af9cb8c54d
+  en: b1b310da248b19f5
+  zh: aa80e9effdb954f5
 /sick-harness-desktop/installation-ownership/runtime-and-plugin-activation:
   en: 4951cd3ee659eb33
   zh: 96bdd6358dad587a
@@ -42,14 +42,8 @@
   en: 98cf848762482d48
   zh: 74f9100a39ec8c2f
 /sick-harness-desktop/develop:
-  en: 3918667164e0f93e
-  zh: 2e5c2f8de9e715ee
-/sick-harness-desktop/develop/startup-onboarding:
-  en: 67dc7ef3e293236a
-  zh: 1b224db684a2d1d7
-/sick-harness-desktop/develop/welcome-window-appearance:
-  en: 617a89aeb28131b9
-  zh: 4d84bd5d86501c86
+  en: 720ad010893dfefd
+  zh: 6fe75b879d35d4d1
 /sick-harness-desktop/package:
   en: 7200a35dbed997c3
   zh: 511d6961530757f1
@@ -57,23 +51,23 @@
   en: 80f8f18b571864b6
   zh: 45af1d593b7e1b64
 /sick-harness-desktop/updates:
-  en: 67f615edb169c8c9
+  en: 3c04f4db8296495c
   zh: a03f706c65005486
 /sick-harness-desktop/updates/local-desktop-settings:
   en: 4309fec655fed1a7
   zh: 776a10e90a9ce5da
 /sick-harness-desktop/updates/mandatory-update-policy:
-  en: 27992faa0c2fc30b
+  en: c0c91e57b8fc2e07
   zh: d0fcf60a3c776553
 /sick-harness-desktop/updates/local-updater-qualification:
-  en: 46e16d14db4d3382
-  zh: 661c49dda2706a8b
+  en: 1c25c4bce14eb279
+  zh: 14e72a5f71caa034
 /sick-harness-desktop/low-level-development-overrides:
   en: 8264b135871e8978
   zh: 0939aafb1b2961fc
 /sick-harness-desktop/known-limitations:
-  en: b1eeadfefb338056
-  zh: 28683fbdf1e98685
+  en: ab122f72583e71f0
+  zh: 38b9c0389ce41d1c
 /sick-harness-desktop/dev-note:
   en: 8e26b460ba31f21b
   zh: fbcd0307b3867125

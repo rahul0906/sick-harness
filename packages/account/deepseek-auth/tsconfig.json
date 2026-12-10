@@ -18,13 +18,7 @@
       "path": "../../credentials/credentials"
     },
     {
-      "path": "../deepseek-account"
-    },
-    {
       "path": "../../util/error"
-    },
-    {
-      "path": "../../util/launch-environment"
     }
   ]
 }

@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/experimental/speech-to-text-deepseek/README.md
 /:
-  en: df4e8f04438778b2
-  zh: 829684ff43e6a0fe
+  en: 722b3dd4f38b422b
+  zh: d901d81492c4ad51
 /deepseek-ai-dsh-speech-to-text-deepseek:
   en: 3f9c968e887d1b0e
   zh: 87773b1199035b43
 /deepseek-ai-dsh-speech-to-text-deepseek/summary:
-  en: 9cd0b2aa3d1f7f08
-  zh: b6c033e99c49eb28
+  en: 39166502a1129427
+  zh: 9a178d8b09094c3f
 /deepseek-ai-dsh-speech-to-text-deepseek/table-of-contents:
   en: d152484eb41ac6b4
   zh: 364c80ee00a374ff
 /deepseek-ai-dsh-speech-to-text-deepseek/use-this-package:
-  en: e85de8f5e1478da2
-  zh: 6fdef7756a9e9035
+  en: c52560ebef31ce35
+  zh: 1533fdbac961cd58
 /deepseek-ai-dsh-speech-to-text-deepseek/understand-the-implementation:
-  en: 944db3070462da7c
-  zh: b8dae4037e6ac845
+  en: a04100accd1b7915
+  zh: 13a743bda23ba038
 /deepseek-ai-dsh-speech-to-text-deepseek/further-exploration:
   en: 5c64426add9d79d6
   zh: 4e06aa2ead8d2ccd
@@ -30,8 +30,8 @@
   en: b5ec79db2e1d0dbc
   zh: e5aff567ae5ee6fc
 /deepseek-ai-dsh-speech-to-text-deepseek/known-limitations-and-deferred-work:
-  en: bf3943a432d5070f
-  zh: 7bcaa70b595bdf2c
+  en: 797097c6422115bb
+  zh: d1aa665490644247
 /deepseek-ai-dsh-speech-to-text-deepseek/known-limitations-and-deferred-work/dev-note:
-  en: 076f363178a0e921
-  zh: 0736025ca2396674
+  en: 0746c8c7afd6d957
+  zh: 402eb26a6b570b17

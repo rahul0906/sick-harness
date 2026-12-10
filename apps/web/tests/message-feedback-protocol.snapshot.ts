@@ -34,7 +34,7 @@ function createdVersion(response: unknown): string {
     || !isRecord(response.result.value) || response.result.value.ok !== true
     || !isRecord(response.result.value.value)
     || typeof response.result.value.value.version !== 'string') {
-    throw new Error('messageFeedback.put did not return a successful versioned item')
+    throw new Error(`messageFeedback.put did not return a successful versioned item: ${JSON.stringify(response)}`)
   }
   return response.result.value.value.version
 }
@@ -53,7 +53,11 @@ describe('message feedback Host Remote protocol', () => {
   let scaffold: WebScaffold
 
   beforeAll(async () => {
-    scaffold = await launchWebScaffold()
+    scaffold = await launchWebScaffold({
+      extraOverlayPath: fileURLToPath(new URL('feedback.overlay.yml', import.meta.url)),
+      extraInstallAnchors: ['command-feedback', 'message-feedback'].map(name =>
+        fileURLToPath(new URL(`../../../packages/feedback/${name}/package.json`, import.meta.url))),
+    })
     await seedSession(scaffold, await readFile(SESSION_FIXTURE, 'utf8'), SESSION_ID)
   })
 
@@ -61,7 +65,7 @@ describe('message feedback Host Remote protocol', () => {
     await scaffold?.close()
   })
 
-  it('snapshots strict list, put, conflict, and delete calls through the shipped Web Host', async () => {
+  it('snapshots strict list, put, conflict, and delete calls through a Web Host with feedback enabled', async () => {
     const exchanges: ProtocolExchange[] = []
     const invoke = async (rpcId: string, endpoint: string, args: unknown): Promise<unknown> => {
       const payload = { args }

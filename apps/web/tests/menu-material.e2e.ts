@@ -1,4 +1,4 @@
-/** Account and Session menus share material and keep macOS backings aligned and scoped. */
+/** Settings and Session menus and keep macOS backings aligned and scoped. */
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -67,10 +67,9 @@ it('shares menu transparency and blur across palettes and follows native menu bo
     Object.defineProperty(globalThis, 'dshDesktop', { value: { protocolVersion: 1 } })
   })
   await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
-  const account = page.getByRole('button', { name: 'Account menu', exact: true })
-  await account.waitFor()
+  const settingsTrigger = page.getByRole('button', { name: 'Settings', exact: true })
+  await settingsTrigger.waitFor()
 
-  const results: Record<string, Awaited<ReturnType<typeof material>>> = {}
   const masks: Record<string, { fill: string; blur: string }> = {}
   for (const platform of ['web', 'darwin']) {
     for (const dark of [false, true]) {
@@ -88,37 +87,7 @@ it('shares menu transparency and blur across palettes and follows native menu bo
       expect(overlayFill).toBe(platform === 'darwin'
         ? dark ? 'rgba(48, 49, 54, 0.94)' : 'rgba(248, 249, 250, 0.94)'
         : dark ? 'rgba(48, 49, 54, 0.64)' : 'rgba(252, 253, 254, 0.7)')
-      await account.click()
-      const menu = page.getByRole('menu').filter({ has: page.getByRole('menuitem', { name: 'Settings', exact: true }) })
-      await menu.waitFor()
-      const appearance = await material(menu)
-      expect(appearance).toMatchObject({
-        fill: dark ? 'rgba(48, 49, 54, 0.64)' : 'rgba(252, 253, 254, 0.7)',
-        blur: 'blur(40px) saturate(1.5)',
-      })
-      expect(appearance.shadow).toContain(`${dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.04)'} 0px 0px 0px 0.5px`)
-      results[`${platform}-${dark ? 'dark' : 'light'}`] = appearance
-      const backing = page.locator('[data-menu-backing]')
-      if (platform === 'darwin') {
-        await backing.waitFor({ state: 'visible' })
-        for (const height of [950, 1000]) {
-          await page.setViewportSize({ width: 1440, height })
-          await expect.poll(async () => {
-            const card = await menu.boundingBox()
-            const base = await backing.boundingBox()
-            return card !== null && base !== null
-              && Math.abs(card.x - base.x) < 1 && Math.abs(card.y - base.y) < 1
-              && Math.abs(card.width - base.width) < 1 && Math.abs(card.height - base.height) < 1
-          }).toBe(true)
-        }
-        expect(await backing.evaluate(node => getComputedStyle(node).pointerEvents)).toBe('none')
-      } else {
-        expect(await backing.isVisible()).toBe(false)
-      }
-      await page.keyboard.press('Escape')
-      await expect.poll(() => backing.count()).toBe(0)
-      await account.click()
-      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+      await settingsTrigger.click()
       const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
       await settings.waitFor()
       const mask = await settings.locator('..').locator(':scope > [aria-hidden="true"]').evaluate((node) => {
@@ -131,7 +100,6 @@ it('shares menu transparency and blur across palettes and follows native menu bo
       await settings.waitFor({ state: 'hidden' })
     }
   }
-  await compareOrRefreshGolden(join(expected, 'materials.expected.json'), JSON.stringify(results, null, 2), webSnapshotMode())
   await compareOrRefreshGolden(join(expected, 'modal-masks.expected.json'), JSON.stringify(masks, null, 2), webSnapshotMode())
 
   const ungrouped = page.getByText('Ungrouped', { exact: true })
@@ -143,7 +111,10 @@ it('shares menu transparency and blur across palettes and follows native menu bo
   await action.click()
   const sessionMenu = page.getByRole('menu').filter({ has: page.getByRole('menuitem', { name: 'Rename', exact: true }) })
   await sessionMenu.waitFor()
-  expect(await material(sessionMenu)).toEqual(results['darwin-dark'])
+  expect(await material(sessionMenu)).toMatchObject({
+    fill: 'rgba(48, 49, 54, 0.64)',
+    blur: 'blur(40px) saturate(1.5)',
+  })
   await compareOrRefreshGolden(join(expected, 'session-menu.expected.md'),
     await captureStableAria(page, '[role="menu"]', scaffold.workspaceCwd), webSnapshotMode())
   await page.keyboard.press('Escape')

@@ -27,8 +27,11 @@
     maxDepth: 1
 
 - insert:
+    - id: snapshot-command-feedback
+      name: '../../../packages/feedback/command-feedback/lib/index.js'
+      disabled: !!js "process.env.DSH_SNAPSHOT_FEEDBACK !== '1'"
     - id: snapshot-message-feedback
-      name: '@deepseek-ai/dsh-message-feedback'
+      name: '../../../packages/feedback/message-feedback/lib/index.js'
       disabled: !!js "process.env.DSH_SNAPSHOT_FEEDBACK !== '1'"
       config:
         maxNoteBytes: 1024
